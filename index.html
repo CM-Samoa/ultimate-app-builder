@@ -1,0 +1,867 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>App build planner</title>
+<meta name="claude:search" content="A step-by-step question wizard for planning a new desktop app for Windows or Mac. You tap multiple-choice cards across 13 stops, from the idea through features, data, permissions, security, packaging and installation, and it writes one complete build prompt to paste into an AI coding tool. Styled like a metro line map with coloured lines and stations. Also called an app spec generator or requirements questionnaire.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e1116);--ink:light-dark(#111,#eef1f5);--mut:light-dark(#5b6270,#9aa3b2);--card:light-dark(#f4f5f7,#171b22);--line:light-dark(#d9dce2,#2a303b);--r:#e6261f;--b:#0a5cff;--a:#ffb400;--g:#00a05a;--c:var(--r)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+.band{padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header{padding-top:24px;padding-bottom:8px}
+header .wrap{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0;font-weight:800}
+header p{margin:6px 0 0;color:var(--mut);max-width:60ch}
+.tools{display:flex;gap:8px;flex-wrap:wrap}
+button{font:inherit;cursor:pointer;border-radius:10px;min-height:44px;padding:0 16px;border:2px solid var(--line);background:var(--bg);color:var(--ink);font-weight:600}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid var(--b);outline-offset:2px}
+button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button.ghost{border-color:transparent;background:transparent;color:var(--mut)}
+/* metro map */
+#map{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding-top:10px;padding-bottom:6px}
+#stops{display:flex;overflow-x:auto;scroll-snap-type:x proximity;padding:6px 2px 10px;gap:0}
+.stop{flex:none;scroll-snap-align:center;display:flex;flex-direction:column;align-items:center;width:96px;background:none;border:0;padding:0;min-height:72px;border-radius:8px;position:relative;color:var(--mut);font-weight:600;font-size:13px;line-height:1.2}
+.stop::before{content:"";position:absolute;top:13px;left:0;right:0;height:8px;background:var(--lc)}
+.stop:first-child::before{left:50%}.stop:last-child::before{right:50%}
+.dot{position:relative;width:34px;height:34px;border-radius:50%;background:var(--bg);border:6px solid var(--lc);display:grid;place-items:center;font-size:13px;color:var(--ink)}
+.stop.done .dot{background:var(--lc);color:#fff}
+.stop.cur .dot{transform:scale(1.25);box-shadow:0 0 0 4px var(--bg),0 0 0 7px var(--ink)}
+.stop.cur{color:var(--ink)}
+.stop span{margin-top:8px;padding:0 4px;text-align:center}
+#lines{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--mut)}
+#lines i{display:inline-block;width:22px;height:8px;border-radius:4px;vertical-align:middle;margin-right:6px}
+/* body */
+main{padding-top:28px;padding-bottom:120px}
+.sec{display:grid;grid-template-columns:minmax(0,260px) minmax(0,1fr);gap:24px 48px}
+@media(max-width:860px){.sec{grid-template-columns:minmax(0,1fr)}}
+aside .n{font-size:88px;line-height:.9;font-weight:800;color:var(--c)}
+aside h2{font-size:clamp(28px,3.6vw,40px);line-height:1.05;margin:8px 0}
+aside p{color:var(--mut);margin:0 0 16px}
+aside .prog{height:10px;border-radius:5px;background:var(--card);overflow:hidden}
+aside .prog b{display:block;height:100%;background:var(--c)}
+aside small{display:block;margin-top:6px;color:var(--mut);font-size:13px}
+.q{border-top:4px solid var(--c);padding:18px 0 28px}
+.q h3{margin:0;font-size:20px;line-height:1.25}
+.q .h{margin:4px 0 12px;color:var(--mut);font-size:15px}
+.q .tag{font-size:13px;font-weight:600;color:var(--mut);margin-left:6px}
+.opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,200px),1fr));gap:10px}
+.o{text-align:left;display:flex;flex-direction:column;justify-content:center;gap:2px;padding:12px 14px;min-height:56px;border:2px solid var(--line);background:var(--card);border-radius:12px;font-weight:600;line-height:1.3}
+.o em{font-style:normal;font-weight:400;font-size:13px;color:var(--mut)}
+.o[aria-pressed=true]{border-color:var(--c);background:color-mix(in srgb,var(--c) 14%,var(--bg))}
+.o[aria-pressed=true]::after{content:"Selected · tap again to remove";font-size:13px;color:var(--c);font-weight:800}
+.o.ai{border-style:dashed}
+input[type=text],textarea{width:100%;font:inherit;font-size:16px;padding:12px 14px;border-radius:12px;border:2px solid var(--line);background:var(--card);color:var(--ink)}
+textarea{min-height:96px;resize:vertical}
+.other{margin-top:10px}
+.nav{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding-top:10px;padding-bottom:max(10px,env(safe-area-inset-bottom,0px));z-index:6}
+.nav .wrap{display:flex;gap:8px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+.nav .mid{color:var(--mut);font-size:14px}
+/* output */
+#out pre{background:var(--card);border:2px solid var(--line);border-radius:12px;padding:16px;white-space:pre-wrap;font:14px/1.5 ui-monospace,Consolas,Menlo,monospace;max-height:70vh;overflow:auto}
+.stats{display:flex;flex-wrap:wrap;gap:12px 32px;margin:8px 0 16px}
+.stats div b{display:block;font-size:40px;line-height:1;font-weight:800;color:var(--c)}
+.stats div{color:var(--mut);font-size:14px}
+.miss{color:var(--mut);font-size:15px}
+.miss a{color:var(--b)}
+.gl{border-bottom:2px dotted currentColor;cursor:help;border-radius:2px}
+.gl:focus-visible{outline:3px solid var(--b)}
+.ex{margin:0 0 12px;padding:10px 14px;border-radius:10px;background:color-mix(in srgb,var(--c) 10%,var(--bg));font-size:15px}
+#gbox{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);width:min(560px,calc(100% - 32px));background:var(--ink);color:var(--bg);padding:14px 16px;border-radius:12px;display:none;gap:12px;align-items:center;z-index:8;box-shadow:0 8px 30px rgb(0 0 0/.3)}
+#gbox.on{display:flex}#gbox div{flex:1}#gbox p{margin:2px 0 0}#gbox button{background:var(--bg);color:var(--ink);border-color:var(--bg);flex:none}
+.qh{display:flex;gap:12px;align-items:start;justify-content:space-between}
+.clr{min-height:36px;padding:0 12px;font-size:14px;color:var(--mut);flex:none}
+.warn{margin:0 0 12px;padding:10px 14px;border-radius:10px;border:2px solid var(--a);font-size:15px}
+h4.cat{margin:18px 0 8px;font-size:15px;color:var(--mut)}
+input[type=search]{width:100%;font:inherit;font-size:16px;padding:12px 14px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink);margin-bottom:6px}
+.scan details{margin-top:12px;border:2px solid var(--line);border-radius:12px;padding:12px 14px}
+.scan summary{cursor:pointer;font-weight:800;min-height:28px}
+.scan textarea{margin:10px 0}
+.scan ol{padding-left:20px}
+.scanres{margin-top:12px;padding:14px;border-radius:12px;background:color-mix(in srgb,var(--c) 10%,var(--bg))}
+.scanres ul{margin:6px 0;padding-left:18px}
+.guide{margin:0 0 18px;padding:16px 18px;border-radius:12px;background:color-mix(in srgb,var(--c) 10%,var(--bg))}
+.guide h3{margin:0 0 6px}.guide h4{margin:14px 0 4px}.guide ul,.guide ol{margin:4px 0;padding-left:20px}
+details.guide summary{cursor:pointer;font-weight:800}
+.quick{margin:0 0 16px;padding:14px;border-radius:12px;border:2px solid var(--c)}.quick p{margin:4px 0 10px;font-size:15px}
+#toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:10px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.on{opacity:1}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+#pdlg{position:fixed;inset:0;background:rgb(0 0 0/.45);display:none;place-items:center;z-index:9;padding:16px}#pdlg.on{display:grid}
+#pdlg>div{background:var(--bg);border-radius:14px;padding:24px;width:min(640px,100%);max-height:90vh;overflow:auto}#pdlg h3{margin:0 0 6px}#pdlg p{color:var(--mut);margin:0 0 12px}
+#plist{list-style:none;padding:0;margin:0 0 16px}#plist li{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;padding:12px 0;border-top:1px solid var(--line)}#plist li.on b{color:var(--c)}#plist small{display:block;color:var(--mut);font-size:13px}
+#dlg{position:fixed;inset:0;background:rgb(0 0 0/.45);display:none;place-items:center;z-index:9;padding:16px}
+#dlg.on{display:grid}
+#dlg div{background:var(--bg);border-radius:14px;padding:24px;max-width:420px}
+#dlg h3{margin:0 0 8px}
+#dlg p{margin:0 0 16px;color:var(--mut)}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+  <div><h1>App build planner</h1>
+  <p>Answer once, tap the cards, and get one complete prompt that any AI builder (Claude Code, opencode, Antigravity, Cursor, Codex) can use to build and install your app.</p></div>
+  <div class="tools"><button id="lvl" title="Change how much the planner explains"></button><button id="plansB">My app plans</button><button id="recAll" title="Fill every unanswered question with the recommended choice">Fill all with recommended</button><button id="reset" class="ghost">Start over</button></div>
+</div></header>
+<div id="map" class="band"><div class="wrap"><div id="stops" role="tablist" aria-label="Sections"></div><div id="lines"></div></div></div>
+<main class="band"><div class="wrap" id="view"></div></main>
+<nav class="nav band"><div class="wrap"><button id="prev">Back</button><span class="mid" id="mid"></span><span class="tools"><button id="recSec">Use recommended here</button><button id="next" class="pri">Next stop</button></span></div></nav>
+<script type="text/plain" id="psScan">
+$o=[ordered]@{}; $cs=Get-CimInstance Win32_ComputerSystem; $os=Get-CimInstance Win32_OperatingSystem; $cpu=Get-CimInstance Win32_Processor | Select-Object -First 1
+$o.os="$($os.Caption) $($os.Version)"; $o.arch=$env:PROCESSOR_ARCHITECTURE; $o.cpu=$cpu.Name.Trim(); $o.cores=$cpu.NumberOfLogicalProcessors
+$o.ramGB=[math]::Round($cs.TotalPhysicalMemory/1GB); $o.gpus=@(Get-CimInstance Win32_VideoController | ForEach-Object { $_.Name })
+if (Get-Command nvidia-smi -ErrorAction SilentlyContinue) { $o.nvidia=(nvidia-smi --query-gpu=name,memory.total --format=csv,noheader) -join '; ' }
+$o.freeDiskGB=[math]::Round((Get-PSDrive C).Free/1GB)
+$t=[ordered]@{}; foreach($n in 'ollama','lms','llama-server','python','node','git','docker','code','cursor','opencode','claude','codex','dotnet','cargo','flutter','winget'){ $c=Get-Command $n -ErrorAction SilentlyContinue | Select-Object -First 1; if($c){ $t[$n]=$c.Source } }; $o.tools=$t
+$a=@(); foreach($p in "$env:LOCALAPPDATA\Programs","$env:ProgramFiles","$env:LOCALAPPDATA"){ foreach($n in 'LM Studio','Jan','GPT4All','Ollama','Antigravity'){ if(Test-Path (Join-Path $p $n)){ $a+=$n } } }; $o.apps=@($a | Select-Object -Unique)
+try { $o.ollamaModels=@((Invoke-RestMethod http://localhost:11434/api/tags -TimeoutSec 2).models.name) } catch { $o.ollamaModels=@() }
+try { $o.lmstudioModels=@((Invoke-RestMethod http://localhost:1234/v1/models -TimeoutSec 2).data.id) } catch { $o.lmstudioModels=@() }
+$j=$o | ConvertTo-Json -Depth 4 -Compress; Set-Clipboard -Value $j; Write-Host "`nScan copied. Go back to the planner and paste it.`n" -ForegroundColor Green; $j
+</script>
+<script type="text/plain" id="shScan">
+j(){ printf '%s' "$1" | sed 's/\\/\\\\/g;s/"/\\"/g'; }
+os="macOS $(sw_vers -productVersion)"; arch=$(uname -m); cpu=$(sysctl -n machdep.cpu.brand_string); cores=$(sysctl -n hw.ncpu)
+ram=$(( $(sysctl -n hw.memsize) / 1073741824 )); gpu=$(system_profiler SPDisplaysDataType 2>/dev/null | awk -F': ' '/Chipset Model/{print $2; exit}'); free=$(df -g / | awk 'NR==2{print $4}')
+tools=""; for t in ollama lms llama-server python3 node git docker code cursor opencode claude codex dotnet cargo flutter brew xcodebuild; do p=$(command -v $t) && tools="$tools\"$t\":\"$(j "$p")\","; done
+apps=""; for n in "LM Studio" Jan GPT4All Ollama Antigravity Xcode; do [ -d "/Applications/$n.app" ] && apps="$apps\"$n\","; done
+om=$(curl -s -m 2 http://localhost:11434/api/tags | grep -o '"name":"[^"]*"' | cut -d'"' -f4 | sed 's/.*/"&"/' | paste -sd, -)
+lm=$(curl -s -m 2 http://localhost:1234/v1/models | grep -o '"id":"[^"]*"' | cut -d'"' -f4 | sed 's/.*/"&"/' | paste -sd, -)
+out="{\"os\":\"$(j "$os")\",\"arch\":\"$arch\",\"cpu\":\"$(j "$cpu")\",\"cores\":$cores,\"ramGB\":$ram,\"gpus\":[\"$(j "$gpu")\"],\"freeDiskGB\":${free:-0},\"tools\":{${tools%,}},\"apps\":[${apps%,}],\"ollamaModels\":[$om],\"lmstudioModels\":[$lm]}"
+printf '%s' "$out" | pbcopy; echo; echo "Scan copied. Go back to the planner and paste it."; echo "$out"
+</script>
+<div id="toast" role="status"></div>
+<div id="gbox" role="dialog" aria-live="polite" aria-labelledby="gt"><div><b id="gt"></b><p id="gd"></p></div><button id="gx" aria-label="Close definition">Got it</button></div>
+<div id="pdlg" role="dialog" aria-modal="true" aria-labelledby="pdT"><div><h3 id="pdT">My app plans</h3><p>Each app you plan is saved here, in this browser on this device. Use Copy answers as JSON on the last stop to keep a backup.</p><ul id="plist"></ul><div class="tools"><button id="pNew" class="pri">New app plan</button><button id="pClose">Close</button></div></div></div>
+<div id="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT"><div><h3 id="dlgT">Start over?</h3><p>This clears every answer in the plan that is open now. Your other plans are kept.</p><div class="tools"><button id="dlgNo">Keep my answers</button><button id="dlgYes" class="pri">Clear everything</button></div></div></div>
+
+<script>
+{
+const AI='Builder decides';
+// line colours: r idea, b engineering, a safety, g ship
+const LINES=[['r','Idea line'],['b','Engineering line'],['a','Safety line'],['g','Ship line']];
+// q: id, t (s single, m multi, x short text, l long text), q, h help, o options "Label|hint", rec
+const S=[
+{id:'idea',l:'r',n:'The idea',p:'Your level, what the app is, and who it is for.',qs:[
+ {id:'skill',t:'s',q:'How comfortable are you with software terms?',h:'This changes how much this planner explains, and tells the AI builder how plainly to talk to you.',o:['Noob|New to all of this. Plain-English help on every question, tap any underlined word for its meaning.','Beginner|I use computers well, but not code. Plain-English help and word meanings.','Intermediate|I know some tech terms. Word meanings only when I tap them.','Advanced|I have built or scripted things. Short hints, no extra help.','Expert|I am a developer. Just the questions.'],rec:'Noob|New to all of this. Plain-English help on every question, tap any underlined word for its meaning.',noai:1},
+ {id:'name',t:'x',q:'App name',h:'A working name is fine. Example: Family Budget Desk',rec:''},
+ {id:'purpose',t:'l',q:'In one or two sentences, what problem does the app solve?',h:'Example: Track our household bills, remind me before due dates, and show what is left each month.'},
+ {id:'cat',t:'s',q:'What kind of app is it?',o:['Productivity / organizer','Money / budgeting','Home and family','Small business tool','Inventory / orders','Data dashboard / reports','File or photo utility','Automation / scripting helper','Media player / editor','Learning / study','Health or fitness log','Game','Developer tool'],rec:'Productivity / organizer'},
+ {id:'users',t:'s',q:'Who will use it?',o:['Only me','Me and my family','A small team (2 to 10)','Customers or the public'],rec:'Only me'},
+ {id:'mach',t:'s',q:'How many computers will it run on?',o:['One computer','A few of my own computers','Several people\'s computers'],rec:'One computer'},
+ {id:'scope',t:'s',q:'What is the first version?',o:['Must-haves first, nice-to-haves after|Fastest working app','Full feature set in one go|Longer build','Prototype only, to try the idea'],rec:'Must-haves first, nice-to-haves after|Fastest working app'}
+]},
+{id:'plat',l:'r',n:'Platforms',p:'Every way the app can run. Pick all that apply.',qs:[
+ {id:'os',t:'m',q:'Where must the app run?',o:['Windows 11','Windows 10','macOS on Apple Silicon (M1 to M4)','macOS on Intel','Linux desktop','iPhone','iPad','Android phone / tablet','Web page in any browser','Installable web app (PWA)|Home-screen icon, works offline','Local web app served from my own PC','Web page powered by a local AI (Ollama / LM Studio)','Home server / Raspberry Pi / NAS','Docker container','Browser extension (Chrome / Edge / Safari)','Apple Watch / smartwatch','Excel / Word / Outlook add-in','Chat bot (Discord, Telegram, Slack)','Claude artifact / AI app page'],rec:['Windows 11','macOS on Apple Silicon (M1 to M4)']},
+ {id:'prim',t:'s',q:'Which one matters most if trade-offs are needed?',o:['Windows','Mac','iPhone / iPad','Android','Web browser','Local AI web page'],rec:'Windows'},
+ {id:'devos',t:'s',q:'Which computer will the builder run on (where the code is built)?',h:'Mac and iPhone builds must be made on a Mac (Xcode). Windows builds are easiest on Windows. GitHub Actions can build all of them in the cloud.',o:['Windows PC','Mac','Both','Cloud build (GitHub Actions)'],rec:'Windows PC'},
+ {id:'form',t:'s',q:'On a computer, what form should it take?',o:['Normal desktop window app','Menu bar / system tray app|Lives by the clock','Desktop window plus tray icon','Opens in my browser from a local server','Command-line tool','Background service with a small settings window','Not on a computer'],rec:'Normal desktop window app'},
+ {id:'share',t:'s',q:'Should all platforms share one codebase?',o:['Yes, one codebase for everything|Tauri 2, Flutter, React Native, PWA','Native app per platform|Best feel, more work','Web core plus thin wrappers'],rec:AI},
+ {id:'minos',t:'s',q:'Oldest OS version to support',o:['Only the latest versions','Last 2 to 3 years of each system I picked','As old as practical'],rec:'Last 2 to 3 years of each system I picked'},
+ {id:'arch',t:'s',q:'Processor builds for computers',o:['Match my machine only','Common chips for each system I picked|Windows x64, Mac universal (Intel and Apple Silicon), Linux x64','Every architecture incl. Windows ARM and Raspberry Pi ARM'],rec:'Common chips for each system I picked|Windows x64, Mac universal (Intel and Apple Silicon), Linux x64'},
+ {id:'browsers',t:'m',q:'If it runs in a browser: which browsers?',o:['Chrome / Edge','Safari (Mac and iPhone)','Firefox','Phone browsers','Not a browser app'],rec:['Chrome / Edge','Safari (Mac and iPhone)']},
+ {id:'mobui',t:'s',q:'If on phones: layout',o:['Phone-first layout','Same app adapts to phone, tablet and desktop','Tablet / desktop only','Not on phones'],rec:'Same app adapts to phone, tablet and desktop'}
+]},
+{id:'feat',l:'r',n:'Features',p:'What the app actually does.',qs:[
+ {id:'core',t:'m',q:'Core abilities it needs',o:['Add / edit / delete records','Search','Filter and sort lists','Dashboard with totals','Charts and graphs','Calendar view','Reminders and due dates','Recurring tasks or entries','Tags and categories','Attachments (files, photos)','Notes and rich text','Templates','Undo / redo (last 20 actions)','Keyboard shortcuts','Drag and drop','Multiple profiles or workspaces'],rec:['Add / edit / delete records','Search','Filter and sort lists','Undo / redo (last 20 actions)','Keyboard shortcuts']},
+ {id:'bg',t:'s',q:'When the app is closed, should reminders or tasks still happen?',o:['No, only while the app is open','Yes, hand reminders to the system so they pop up even when the app is closed|No background program','Yes, a small helper starts with the computer and runs in the background|Tray icon'],rec:'Yes, hand reminders to the system so they pop up even when the app is closed|No background program'},
+ {id:'remtime',t:'x',q:'Default reminder time and how far ahead',h:'Example: 9:00 AM, 3 days before and on the day. Changeable in Settings.'},
+ {id:'io',t:'m',q:'Import and export',o:['Import CSV','Import Excel (.xlsx)','Import from another app\'s export','Export CSV','Export Excel','Export PDF reports','Print','Copy to clipboard','Email a report','Share file to cloud folder'],rec:['Import CSV','Export CSV','Export PDF reports','Print']},
+ {id:'iodesc',t:'l',q:'What goes in each report, export or printout? (optional)',h:'Example: Monthly PDF lists every bill with due date, amount, paid date. CSV export has one row per payment.'},
+ {id:'smart',t:'m',q:'Smart or advanced features',o:['AI assistant inside the app (Claude/OpenAI API)','Scan text from images (OCR)','Read barcodes / QR codes','Speech to text','Automations / scheduled jobs','Watch a folder for new files','Scrape or fetch web data','Maps / addresses','Multi-language text','None'],rec:['None']},
+ {id:'must',t:'l',q:'Must-have details the builder cannot miss',h:'List fields, rules and calculations. Also say what happens in tricky cases: things that repeat (monthly, yearly), amounts that change, partial or late items, what totals count. Example: Bill has name, amount, due day; yearly bills also have a due month; totals use the amount actually paid.'},
+ {id:'nice',t:'l',q:'Nice to have, only if easy'},
+ {id:'not',t:'l',q:'Do NOT build these',h:'Prevents the AI from adding extras. Example: no user accounts, no cloud.'}
+]},
+{id:'ux',l:'r',n:'Look and feel',p:'Screens, layout and style.',qs:[
+ {id:'screens',t:'s',q:'Roughly how many main screens? (Settings and Help not counted)',o:['1 screen','2 to 4 screens','5 to 10 screens','More than 10'],rec:'2 to 4 screens'},
+ {id:'navs',t:'s',q:'Navigation style',o:['Left sidebar','Tabs across the top','Single window, no navigation','Step-by-step wizard','Ribbon toolbar (Office style)'],rec:'Left sidebar'},
+ {id:'style',t:'s',q:'Visual style',o:['Native Windows look (Fluent)','Native Mac look','Clean and minimal','Bold and colourful','Match my brand colours','Dense, spreadsheet-like'],rec:'Clean and minimal'},
+ {id:'refapps',t:'x',q:'Apps or websites it should look or work like',h:'Example: works like Todoist but simpler; dashboard like QuickBooks.'},
+ {id:'sketch',t:'s',q:'Sketches or screenshots for the builder',o:['I will put drawings or screenshots in a design folder in the project','No sketches, the builder designs it','Builder makes a mockup picture of each screen first, saved in a design folder'],rec:'No sketches, the builder designs it'},
+ {id:'screenlist',t:'l',q:'List the screens and what is on each (optional)',h:'Example: Home shows bills due this week. Bills is a list with Add button. Settings has backup and theme.'},
+ {id:'brand',t:'x',q:'Brand colours, fonts or logo notes (optional)',h:'Example: dark green #1f5130 and gold, logo file provided later.'},
+ {id:'theme',t:'s',q:'Light or dark',o:['Follow system setting','Light only','Dark only','User can switch'],rec:'Follow system setting'},
+ {id:'win',t:'m',q:'Window behaviour',o:['Remember size and position','Start maximized','Resizable down to small sizes','Always-on-top option','Multiple windows','Minimize to tray','Full-screen mode','Works on multiple monitors / high-DPI'],rec:['Remember size and position','Works on multiple monitors / high-DPI']},
+ {id:'first',t:'m',q:'First run experience',o:['Short welcome / onboarding','Sample data to explore','Empty start with clear hints','Ask for settings up front','Built-in help page'],rec:['Empty start with clear hints','Built-in help page']},
+ {id:'a11y',t:'m',q:'Accessibility',o:['Full keyboard navigation','Screen reader labels','Large text option / respects OS text size','High contrast support','Colour-blind safe colours'],rec:['Full keyboard navigation','Large text option / respects OS text size']},
+ {id:'lang',t:'s',q:'Interface language',o:['English only','English + one more language','Multi-language ready (translations later)'],rec:'English only'},
+ {id:'fmt',t:'s',q:'Date, number and currency format',o:['US (MM/DD/YYYY, $)','Follow the computer\'s region','Let user pick in settings'],rec:'Follow the computer\'s region'}
+]},
+{id:'stack',l:'b',n:'Tech stack',p:'How it is built. Leave on Builder decides if unsure.',qs:[
+ {id:'fw',t:'s',q:'App framework',h:'Tauri gives small, fast cross-platform apps. Electron is heavier but very common. SwiftUI and WinUI are native to one OS.',o:['Tauri (Rust + web UI)|Small and fast, Win + Mac','Electron (JavaScript)|Most common, larger size','Flutter (Dart)','.NET MAUI / Avalonia (C#)','Python + PySide6 (Qt)','Python + local browser UI','SwiftUI (Mac only)','WinUI 3 / WPF (Windows only)','Go or Rust CLI','React Native / Expo (phones)','Swift / SwiftUI for iPhone','Kotlin for Android','Next.js / Vite web app','Static HTML page','Python FastAPI / Node server','Open WebUI or similar on top of local AI'],rec:AI},
+ {id:'ui',t:'s',q:'UI toolkit (for web-based frameworks)',o:['React','Svelte','Vue','Plain HTML/CSS/JS'],rec:AI},
+ {id:'lang2',t:'s',q:'Preferred language for the logic',o:['TypeScript','Python','C#','Rust','Swift','Go'],rec:AI},
+ {id:'deps',t:'s',q:'Third-party libraries',o:['Minimal, only well-known and maintained','Use whatever speeds things up','No paid or closed-source libraries'],rec:'Minimal, only well-known and maintained'},
+ {id:'lic',t:'s',q:'Licensing of the app',o:['Private, personal use','Open source (MIT)','Commercial, may sell later'],rec:'Private, personal use'}
+]},
+{id:'ai',l:'b',n:'AI and models',p:'Only if the app uses AI. Pick No AI to skip this stop.',qs:[
+ {id:'scan',t:'scan',q:'Scan my computer (optional)',h:'Finds your processor, memory, graphics card, and any local AI tools and models already installed, then fills in answers for you.'},
+ {id:'aiuse',t:'m',q:'What will AI do in the app?',o:['Chat with my data','Summarize or write text','Answer questions from my documents (RAG)','Classify or tag items','Extract data from PDFs / photos','Voice assistant','Image generation','Run tasks / agents that take actions','No AI'],rec:['No AI']},
+ {id:'aihost',t:'m',q:'Where can the AI run? Pick one or more',h:'Pick both cloud and local if you want to switch between them inside the app.',o:['Cloud AI services|Smartest, needs internet, small cost per use','Local AI on this computer|Private and free, needs good hardware','Local AI on my home server, shared by my devices','On the phone itself (on-device)'],rec:['Cloud AI services','Local AI on this computer']},
+ {id:'aiswitch',t:'s',q:'How should the app choose between them?',o:['I switch in Settings any time','I pick per chat or per task, from a dropdown','Automatic: local first, cloud if local is too slow or fails','Automatic: cloud first, local when offline','Automatic: local for private data, cloud for everything else'],rec:'I pick per chat or per task, from a dropdown'},
+ {id:'aicloud',t:'m',q:'Which cloud AI services?',o:['Anthropic Claude','OpenAI (GPT models)','Google Gemini','OpenRouter|Many models with one key','Groq|Very fast','Mistral','xAI Grok','Azure OpenAI','AWS Bedrock'],rec:['Anthropic Claude']},
+ {id:'ailocal',t:'m',q:'Which local AI tools?',o:['Ollama|Easiest, recommended','LM Studio|Friendly app with model browser','llama.cpp','Jan','GPT4All','vLLM (NVIDIA servers)','LocalAI','Apple MLX (Mac)'],rec:['Ollama|Easiest, recommended']},
+ {id:'aimodel',t:'x',q:'Preferred models, if any',h:'Example: Claude Sonnet for cloud, Llama 3.1 8B or Qwen 2.5 7B for local. Leave blank for builder\'s choice. The scan fills in models you already have.'},
+ {id:'aipick',t:'s',q:'Model list inside the app',o:['Show the models I have installed, live, and let me pick','Fixed list chosen by the builder','Let me type any model name'],rec:'Show the models I have installed, live, and let me pick'},
+ {id:'aihw',t:'s',q:'Hardware for local AI',o:['Mac with 16 GB+ unified memory','Mac with 8 GB','PC with NVIDIA GPU (8 GB+ VRAM)','PC with AMD / Intel GPU','PC CPU only (small models)'],rec:AI},
+ {id:'aiserve',t:'s',q:'Who can reach the local AI?',o:['Only this computer (localhost)','Any device on my home Wi-Fi','From anywhere through a secure tunnel (Tailscale / Cloudflare)'],rec:'Only this computer (localhost)'},
+ {id:'aisafe',t:'m',q:'AI guardrails',o:['Show sources for answers','Ask me before AI takes any action','Never send private data to the cloud','Cost limit per month','Show cost per chat','Keep chat history locally','Clear history button'],rec:['Ask me before AI takes any action','Never send private data to the cloud','Show cost per chat']}
+]},
+{id:'data',l:'b',n:'Data and storage',p:'Where your information lives and how it is protected from loss.',qs:[
+ {id:'store',t:'s',q:'Where is the data stored?',o:['Local database file (SQLite)|Recommended for most','Plain JSON / text files','Local, synced through my OneDrive / iCloud / Dropbox folder','Cloud database (Supabase, Firebase)','Google Sheets / Excel online','No saved data'],rec:'Local database file (SQLite)|Recommended for most'},
+ {id:'loc',t:'s',q:'Where on disk?',o:['Standard app data folder (AppData / Application Support)','My Documents folder, so I can see it','I choose the folder in settings'],rec:'Standard app data folder (AppData / Application Support)'},
+ {id:'vol',t:'s',q:'How much data over time?',o:['Small (under 1,000 records)','Medium (up to 100,000 records)','Large (millions of rows or many files)'],rec:'Small (under 1,000 records)'},
+ {id:'sens',t:'m',q:'Is any of it sensitive?',o:['Financial','Health / medical','Passwords or API keys','Personal IDs (SSN, license)','Customer data','Nothing sensitive'],rec:['Nothing sensitive']},
+ {id:'bak',t:'m',q:'Backups',o:['Automatic daily backup, keep the last 14','Backup on app close','Manual backup / restore buttons','Backup to a cloud folder','Export everything as one file'],rec:['Automatic daily backup, keep the last 14','Manual backup / restore buttons']},
+ {id:'migfrom',t:'m',q:'Is there existing data to bring over?',h:'Many apps replace a spreadsheet, notebook or older app.',o:['Nothing, starting fresh','Excel or Google Sheets file','CSV file','Another app (its export file)','An old database (Access, FileMaker, SQLite)','Paper records (type in or scan)','Notes or documents','Photos or files in folders'],rec:['Nothing, starting fresh']},
+ {id:'mighow',t:'s',q:'How should the old data come in?',o:['Builder converts it once during the build|I put the file in an import folder','One-time import on first run, with a preview before saving','Import tool I can reuse any time'],rec:'One-time import on first run, with a preview before saving'},
+ {id:'migdesc',t:'l',q:'Describe the old data',h:'File name, the columns, and roughly how many rows. Example: Bills.xlsx, columns Name, Amount, Due Day, Paid, about 40 rows.'},
+ {id:'multi',t:'s',q:'Multiple people or computers editing at once?',o:['No, one user at a time','Yes, sync between my computers','Yes, real-time shared editing'],rec:'No, one user at a time'}
+]},
+{id:'net',l:'b',n:'Connections',p:'Internet, accounts and outside services.',qs:[
+ {id:'online',t:'s',q:'Internet needs',o:['Fully offline, never connects','Works offline, uses internet when available','Needs internet to work'],rec:'Fully offline, never connects'},
+ {id:'svc',t:'cat',q:'Outside services to connect',h:'Search or browse. Anything missing? Type it in the box below the list. Glue services like Zapier, Make or n8n can reach thousands more.',rec:[]},
+ {id:'svcmode',t:'s',q:'How should data from those services flow into the app?',o:['Live: always shows current data|Fetched when you open a screen','Sync on a schedule|For example every 15 minutes','Import only when I press a button','Two-way: changes in my app update the service too'],rec:'Sync on a schedule|For example every 15 minutes'},
+ {id:'svcmap',t:'s',q:'Matching their fields to my app\'s fields',h:'For example, Google Calendar "start time" goes into your app\'s "due date".',o:['Builder sets it up','A mapping screen where I match fields myself','Builder sets it up, and I can change it in a mapping screen'],rec:'Builder sets it up, and I can change it in a mapping screen'},
+ {id:'svcplug',t:'s',q:'Adding more services later',o:['Plug-in style, so new services can be added later without a rebuild','Only the ones I picked'],rec:'Plug-in style, so new services can be added later without a rebuild'},
+ {id:'keys',t:'s',q:'How to store API keys and passwords for services',o:['OS secure store (Windows Credential Manager / macOS Keychain)|Recommended','Entered in settings, encrypted on disk','.env file (developer only)'],rec:'OS secure store (Windows Credential Manager / macOS Keychain)|Recommended'},
+ {id:'auth',t:'s',q:'Sign-in to the app itself',o:['No sign-in','Simple PIN or password','Windows Hello / Touch ID','Sign in with Google or Microsoft','Multiple user accounts with roles'],rec:'No sign-in'},
+ {id:'roles',t:'x',q:'If multiple users: what roles and who can do what?',h:'Example: Admin can delete, Viewer can only read.'}
+]},
+{id:'perm',l:'a',n:'Permissions',p:'Everything the app may touch on your computer. The builder will request only what you pick, and declare it properly for each OS.',qs:[
+ {id:'files',t:'s',q:'File access',o:['Only its own data folder','Files I pick in an Open/Save dialog','Specific folders I choose once','Whole drive (Full Disk Access on Mac)'],rec:'Files I pick in an Open/Save dialog'},
+ {id:'dev',t:'m',q:'Devices and personal data',o:['Camera','Microphone','Location','Contacts','Calendars','Reminders (Mac)','Photos library','Bluetooth','USB / serial devices','Printer','Scanner','None'],rec:['Printer']},
+ {id:'sys',t:'m',q:'System-level access',o:['Show notifications','Run at login / startup','Keep running in background','Global keyboard shortcuts','Read / write clipboard','Screen capture or recording','Control other apps (Accessibility / UI automation)','Automate apps with AppleScript / PowerShell','Open a local network port (server)','Discover devices on local network','Change system settings','Needs admin rights to run','None'],rec:['Show notifications']},
+ {id:'ask',t:'s',q:'When should permission prompts appear?',o:['Only at the moment the feature is first used, with a plain explanation|Recommended','All at once on first launch','Settings page lists every permission with a Grant button'],rec:'Only at the moment the feature is first used, with a plain explanation|Recommended'},
+ {id:'deny',t:'s',q:'If a permission is denied',o:['Keep working, disable that feature, show how to turn it on','Block the feature with a message only'],rec:'Keep working, disable that feature, show how to turn it on'},
+ {id:'sandbox',t:'s',q:'Mac App Sandbox and Windows isolation',h:'Sandboxing limits what the app can reach. Required for the Mac App Store and MSIX Store.',o:['Sandboxed where possible','Not sandboxed (personal app, fewer limits)'],rec:AI},
+ {id:'admin',t:'s',q:'Admin rights for installing',o:['Install for my user only, no admin prompt','Install for all users (needs admin once)'],rec:'Install for my user only, no admin prompt'}
+]},
+{id:'sec',l:'a',n:'Security and privacy',p:'Keep your data private and the app trustworthy.',qs:[
+ {id:'enc',t:'s',q:'Encrypt data on disk?',o:['Yes, encrypt the database','Only encrypt sensitive fields','No encryption needed'],rec:AI},
+ {id:'lock',t:'s',q:'Auto-lock',o:['No auto-lock','Lock after idle time, unlock with PIN / Touch ID / Windows Hello'],rec:'No auto-lock'},
+ {id:'tele',t:'s',q:'Telemetry and tracking',o:['None at all','Local log files only','Opt-in crash reports'],rec:'None at all'},
+ {id:'log',t:'s',q:'Logging',o:['Error log file with rotation, no personal data','Detailed debug log toggle in settings','No logs'],rec:'Error log file with rotation, no personal data'},
+ {id:'comp',t:'m',q:'Any legal rules that apply to the data?',h:'Mostly matters if the app is ever shared, sold or used for a business.',o:['None, personal use only','Health information (HIPAA)','Card payments (PCI)','Children under 13 (COPPA)','People in Europe (GDPR)','California customers (CCPA)','Business tax and money records (keep 7 years)','Needs a privacy policy and terms page'],rec:['None, personal use only']},
+ {id:'secx',t:'m',q:'Extra protections',o:['Validate every input','Confirm before deleting','Recycle bin / soft delete','Audit history of changes','Auto-save drafts','Crash recovery on restart','Check dependencies for known vulnerabilities'],rec:['Validate every input','Confirm before deleting','Auto-save drafts','Crash recovery on restart']}
+]},
+{id:'perf',l:'a',n:'Performance',p:'Speed, size and the machines it runs on.',qs:[
+ {id:'hw',t:'s',q:'Slowest computer it must run well on',o:['Older or low-end laptop (8 GB RAM)','Typical recent computer','Powerful workstation'],rec:'Typical recent computer'},
+ {id:'start',t:'s',q:'Startup time target',o:['Under 1 second','Under 3 seconds','Not important'],rec:'Under 3 seconds'},
+ {id:'size',t:'s',q:'Installer size',o:['As small as possible (under 20 MB)','Under 150 MB is fine','Size does not matter'],rec:'Under 150 MB is fine'},
+ {id:'batt',t:'s',q:'Battery and background use',o:['Use almost no CPU when idle','Normal'],rec:'Use almost no CPU when idle'}
+]},
+{id:'pkg',l:'g',n:'Install and deploy',p:'How the finished app gets onto each computer, phone or server.',qs:[
+ {id:'winpkg',t:'s',q:'Windows installer',o:['Setup .exe installer (NSIS / Inno)|Double-click to install','.msi installer','MSIX package','Portable .zip, no install','winget package','No Windows build'],rec:'Setup .exe installer (NSIS / Inno)|Double-click to install'},
+ {id:'macpkg',t:'s',q:'Mac installer',o:['.dmg, drag to Applications|Standard','.pkg installer','Zipped .app','Homebrew cask','Mac App Store','No Mac build'],rec:'.dmg, drag to Applications|Standard'},
+ {id:'iospkg',t:'s',q:'iPhone / iPad delivery',h:'Personal installs from Xcode with a free Apple ID expire every 7 days. A paid Apple Developer account ($99/year) allows TestFlight and the App Store.',o:['Install from Xcode to my own device','TestFlight (beta testers)','App Store','Use the web / PWA version on iPhone instead','No iPhone build'],rec:'No iPhone build'},
+ {id:'andpkg',t:'s',q:'Android delivery',o:['APK I install myself (sideload)','Google Play (internal testing / public)','Use the web / PWA version instead','No Android build'],rec:'No Android build'},
+ {id:'webhost',t:'s',q:'Web hosting (if it is a web page or PWA)',o:['GitHub Pages (free, static)','Netlify / Vercel / Cloudflare Pages (free tier)','Run on my own PC or home server','Docker on a VPS','Not a web app'],rec:'Not a web app'},
+ {id:'domain',t:'s',q:'Web address',o:['Free subdomain from the host','My own domain with HTTPS','Local address only (localhost / home network)','Not a web app'],rec:'Not a web app'},
+ {id:'localrun',t:'s',q:'For local server / local AI apps: how it starts',o:['Double-click launcher that starts server and opens browser','Starts automatically at login','Docker Compose up','I run a command'],rec:'Double-click launcher that starts server and opens browser'},
+ {id:'sign',t:'s',q:'Code signing',h:'Unsigned apps work for personal use but show a warning (SmartScreen on Windows, Gatekeeper on Mac). Signing needs paid certificates: Apple Developer is $99/year.',o:['Unsigned, give me bypass steps','Sign Mac with Apple Developer ID + notarize','Sign Windows with a code-signing certificate','Sign and notarize both'],rec:'Unsigned, give me bypass steps'},
+ {id:'icon',t:'s',q:'App icon',o:['Builder creates a simple placeholder icon','I will provide a 1024x1024 PNG','Generate from my brand colours'],rec:'Builder creates a simple placeholder icon'},
+ {id:'short',t:'m',q:'Shortcuts and system hooks',o:['Desktop shortcut','Start menu entry','Pin to taskbar / Dock instructions','Open my file type with this app (file association)','Custom link scheme (myapp://)','Right-click menu entry in Explorer / Finder'],rec:['Desktop shortcut','Start menu entry']},
+ {id:'uninst',t:'s',q:'On uninstall, the user\'s data should be',o:['Kept (safe default)','Asked about','Removed completely'],rec:'Kept (safe default)'}
+]},
+{id:'upd',l:'g',n:'Updates',p:'Keeping it current after the first install.',qs:[
+ {id:'upm',t:'s',q:'Update method',o:['Manual: I reinstall the new version','App checks for updates and notifies me','Automatic updates from GitHub Releases','Store updates'],rec:'Manual: I reinstall the new version'},
+ {id:'ver',t:'s',q:'Versioning',o:['Semantic versions (1.0.0) with changelog','Simple dates (2026.12.18)'],rec:'Semantic versions (1.0.0) with changelog'},
+ {id:'mig',t:'s',q:'Data when updating',o:['Automatic database migrations, back up first','Not needed'],rec:'Automatic database migrations, back up first'}
+]},
+{id:'build',l:'g',n:'Build rules',p:'How the AI builder should work and what it hands over.',qs:[
+ {id:'tool',t:'s',q:'Which AI builder will use this prompt?',o:['Claude Code','opencode','Google Antigravity','Cursor','OpenAI Codex','GitHub Copilot agent','Any / not sure'],rec:'Any / not sure'},
+ {id:'mode',t:'s',q:'How should it handle open questions?',o:['Never ask, choose sensible defaults and document them|True one-prompt build','Ask only if truly blocked'],rec:'Never ask, choose sensible defaults and document them|True one-prompt build'},
+ {id:'git',t:'s',q:'Source control',o:['Local git repo with small commits','Private GitHub repo','No git'],rec:'Local git repo with small commits'},
+ {id:'ci',t:'s',q:'Automated builds',o:['GitHub Actions builds Windows and Mac installers','Build scripts I run myself','None'],rec:'Build scripts I run myself'},
+ {id:'test',t:'m',q:'Testing',o:['Unit tests for logic','Integration tests for data','UI / end-to-end tests','Manual test checklist','Run the app and verify each feature before finishing'],rec:['Unit tests for logic','Manual test checklist','Run the app and verify each feature before finishing']},
+ {id:'docs',t:'m',q:'Documentation to hand over',o:['README with setup and build steps','Plain-language user guide','Install guide with simple numbered steps','Architecture notes','ASSUMPTIONS.md listing every choice it made','Changelog'],rec:['README with setup and build steps','Plain-language user guide','Install guide with simple numbered steps','ASSUMPTIONS.md listing every choice it made']},
+ {id:'budget',t:'s',q:'Budget for paid tools or services',o:['Free only','Up to $10 a month','Up to $50 a month','Whatever it takes'],rec:'Free only'},
+ {id:'extra',t:'l',q:'Anything else the builder should know?'}
+]}
+];
+S.push({id:'out',l:'g',n:'Your prompt',p:'',qs:[]});
+
+const EX={
+skill:'Pick honestly. Noob and Beginner turn on plain-English help under every question, and you can tap any underlined word to see what it means.',
+name:'Just what you want to call it. You can change it later.',
+purpose:'Describe it like you would to a friend. The AI builds from this, so say what you do with it, not how it works inside.',
+cat:'Pick the closest match. It helps the builder guess sensible defaults.',
+users:'If others will use it, the app may need separate logins and more care with privacy.',
+mach:'More computers usually means the data has to sync, which adds work.',
+scope:'MVP means "minimum viable product": the smallest version that is actually useful. Building small first, then adding, is the safest way to get a working app.',
+os:'Pick every place you want to use it. Each extra place adds build work. A web page or PWA is the cheapest way to reach phones and computers at once.',
+prim:'If something cannot work equally well everywhere, the builder will favour this one.',
+devos:'The builder needs a computer to turn code into an app. Apple only allows iPhone and Mac apps to be built on a Mac.',
+form:'A normal window is what most apps look like. A tray app hides as a small icon by the clock. A command-line tool is text only, typed in a terminal.',
+share:'One codebase means the same code is reused for every device: cheaper and quicker. Native per platform looks and feels best but is like building several apps.',
+minos:'Supporting older versions of Windows, Mac or phones takes extra work. Last 2 to 3 years is a good balance.',
+arch:'Computers use different chips (Intel/AMD vs Apple M-series vs ARM). The recommended choice covers nearly every Windows PC and Mac.',
+browsers:'Only matters if it runs in a web browser. Chrome and Safari cover almost everyone.',
+mobui:'How the screens rearrange on a small phone screen.',
+core:'Tick what you would actually use. Each tick is more work and more things to go wrong.',
+bg:'Reminder apps need this. Handing reminders to Windows or Mac is simplest: they pop up on time even when the app is closed, with nothing running in the background.',
+remtime:'When reminders pop up by default.',
+iodesc:'Optional. If you skip this, the builder decides what goes in each report.',
+io:'Import means bringing data in from a file; export means saving data out to a file you can open elsewhere.',
+smart:'Extra abilities. Each one adds cost or complexity; pick None if you are not sure.',
+must:'The most important box. Write the exact items, fields and rules you need. The more specific, the better the app.',
+nice:'Things you would like, but the app is fine without.',
+not:'Telling the AI what NOT to build stops it adding things you did not ask for.',
+screens:'A screen is one page of the app, like a list page and a settings page.',
+navs:'How you move between screens. A left sidebar is the most common and easiest.',
+style:'Native means it looks like the other apps on that system.',
+win:'How the app window behaves on your screen.',
+first:'What you see the very first time you open the app.',
+a11y:'Accessibility means making the app easy to use for everyone, including with the keyboard only or bigger text.',
+fmt:'How dates and money show, for example 12/18/2026 and $1,250.00.',
+fw:'The framework is the toolkit the app is built with. If you are not sure, leave it on Builder decides. That is a perfectly good choice.',
+ui:'Only matters for web-style apps. Builder decides is fine.',
+lang2:'The programming language. Builder decides is fine.',
+deps:'Libraries are ready-made code from other people. Fewer, well-known ones mean fewer problems later.',
+lic:'Who is allowed to use or copy your app.',
+aiuse:'Only if you want AI features inside your app. Pick No AI otherwise.',
+aihost:'Cloud AI is smarter but sends your data out and costs a little per use. Local AI runs free and private on your own computer but needs a strong machine.',
+aimodel:'The model is the specific AI brain. Leave blank and the builder picks.',
+aihw:'Local AI needs lots of memory or a good graphics card.',
+aiserve:'Who can open the AI page. Only this computer is the safest.',
+aisafe:'Safety rules for the AI.',
+store:'Where your information is saved. SQLite is a single small database file on your computer: simple, fast and reliable.',
+loc:'The standard app data folder is hidden and safe. Documents lets you see and copy the file yourself.',
+vol:'A rough guess is fine.',
+sens:'Bills, bank and money details count as Financial. Sensitive data should be encrypted (scrambled so only the app can read it).',
+bak:'A backup is a spare copy so you never lose your data.',
+migfrom:'If you already keep this information somewhere, the app can bring it in so you do not retype it.',
+mighow:'Converting once is simplest. A reusable import tool helps if you keep getting new files.',
+migdesc:'The more the builder knows about your old file, the fewer mistakes it makes bringing it in.',
+refapps:'Naming an app you already like is the fastest way to describe a look or way of working.',
+sketch:'Pictures beat words. Even a phone photo of a pencil sketch helps a lot.',
+screenlist:'Optional, but very helpful: one line per screen.',
+comp:'Laws for certain kinds of data. For a personal app, None is normal.',
+multi:'Syncing between computers is a big step up in work. One user at a time is simplest.',
+online:'Fully offline is the most private and simplest.',
+svc:'Other apps or websites this app should talk to. Each needs an account and setup.',
+keys:'An API key is like a password that lets your app use an online service. Your computer has a built-in safe for these.',
+auth:'Whether you must log in to open the app.',
+roles:'Only if several people use it with different rights.',
+files:'How much of your computer the app may read or change. Less is safer.',
+dev:'Hardware and personal information the app can use. Your computer will ask you to allow each one.',
+sys:'Deeper access to your computer. Only pick what the app truly needs.',
+ask:'When the "Allow this app to..." pop-ups appear.',
+deny:'What happens if you click Don\'t Allow.',
+sandbox:'A sandbox is a safety fence that limits what the app can touch. Safer, but some features need it off.',
+admin:'Admin rights mean the installer asks for your computer password. Installing just for you avoids that.',
+enc:'Encryption scrambles the data file so nobody else can read it.',
+lock:'Locks the app when you walk away.',
+tele:'Telemetry means the app sending usage information to someone. None is most private.',
+log:'A log is a diary of errors that helps fix problems later.',
+secx:'Extra safety nets.',
+hw:'Builds for the slowest computer that will run it.',
+start:'How long it takes to open.',
+size:'How big the download is.',
+batt:'How much it uses your computer in the background.',
+winpkg:'The installer is the file you double-click to put the app on Windows.',
+macpkg:'A .dmg is the usual Mac installer: you drag the app into Applications.',
+iospkg:'Getting apps on an iPhone is strict. TestFlight and the App Store need a paid Apple account.',
+andpkg:'Sideloading means installing an app file yourself instead of from Google Play.',
+webhost:'Hosting is where a web page lives on the internet so you can open it from anywhere.',
+domain:'The web address, like myapp.com.',
+localrun:'How you start an app that runs on your own computer and opens in your browser.',
+sign:'Signing proves the app came from you. Unsigned apps work, but Windows and Mac show a warning you click past once.',
+icon:'The little picture for the app.',
+short:'Where the app shows up so you can open it.',
+uninst:'Keeping your data is safest, in case you reinstall.',
+upm:'How new versions reach you.',
+ver:'How versions are numbered.',
+mig:'Moves your old data safely into a new version.',
+tool:'The AI coding program you will paste the prompt into.',
+mode:'For a one-prompt build, let the AI decide on its own and write down its choices.',
+git:'Git keeps every version of the code so mistakes can be undone. Recommended.',
+ci:'Scripts that build the installers for you.',
+test:'Tests check that the app works. The last option makes the AI actually run the app before saying it is done.',
+docs:'Instructions the AI must write for you.',
+budget:'Money you are OK spending on paid services.',
+extra:'Anything at all.'
+};
+const GL={
+'MVP':'Minimum viable product: the smallest version that is useful.',
+'PWA':'Progressive web app: a website you can install like an app, with its own icon, and that can work offline.',
+'Tauri':'A toolkit for small, fast desktop apps that run on Windows, Mac and Linux.',
+'Electron':'A popular toolkit for desktop apps built with web technology (used by apps like VS Code and Slack). Larger downloads.',
+'Flutter':'Google\'s toolkit to build one app for phones, computers and web.',
+'React Native':'A toolkit to build iPhone and Android apps from one set of code.',
+'SwiftUI':'Apple\'s own way to build Mac and iPhone apps.',
+'WinUI':'Microsoft\'s own way to build Windows apps.',
+'SQLite':'A small database stored in a single file on your computer. Very common and reliable.',
+'JSON':'A simple text format for saving data.',
+'CSV':'A plain spreadsheet file that Excel and Google Sheets can open.',
+'API':'A doorway that lets one program talk to another, such as your app talking to Google Calendar.',
+'REST API':'A common style of API that works over the web.',
+'API key':'A secret code that lets your app use an online service. Treat it like a password.',
+'Ollama':'Free software that runs AI models on your own computer.',
+'LM Studio':'Free app for downloading and running AI models on your own computer.',
+'llama.cpp':'Free software for running AI models locally, used under the hood by many tools.',
+'RAG':'Retrieval augmented generation: the AI looks things up in your documents before answering.',
+'OCR':'Optical character recognition: reading text from a photo or scan.',
+'Docker':'A way to package an app with everything it needs so it runs the same on any machine.',
+'Raspberry Pi':'A small, cheap computer often used as a home server.',
+'HIPAA':'US law protecting health information.',
+'PCI':'Rules for handling credit card numbers. Easiest path: never store them, let Stripe or Square handle cards.',
+'COPPA':'US law about collecting data from children under 13.',
+'GDPR':'European privacy law.',
+'CCPA':'California privacy law.',
+'mockup':'A picture of what a screen will look like before it is built.',
+'NAS':'Network attached storage: a home file server.',
+'VPS':'Virtual private server: a rented computer on the internet.',
+'localhost':'Your own computer. A page on localhost is only reachable from this computer.',
+'GitHub':'A website that stores code and its history.',
+'GitHub Actions':'GitHub\'s free robots that can build your installers in the cloud.',
+'git':'A tool that saves every version of your code so you can undo mistakes.',
+'.dmg':'The usual Mac installer file.',
+'.msi':'A Windows installer file type used by businesses.',
+'MSIX':'Microsoft\'s newest Windows app package format.',
+'APK':'An Android app file you can install directly.',
+'TestFlight':'Apple\'s system for installing test versions of iPhone apps.',
+'Gatekeeper':'The Mac security check that warns about apps from unknown developers.',
+'SmartScreen':'The Windows security check that warns about unknown apps.',
+'notarize':'Sending a Mac app to Apple to scan, so Macs trust it.',
+'Keychain':'The Mac\'s built-in password safe.',
+'Credential Manager':'The Windows built-in password safe.',
+'sandbox':'A safety fence that limits what an app can reach on your computer.',
+'Sandbox':'A safety fence that limits what an app can reach on your computer.',
+'Full Disk Access':'Mac permission that lets an app read every file. Only give it when truly needed.',
+'Accessibility':'On Mac, a permission that lets an app control other apps. Also means making apps usable by everyone.',
+'UAC':'The Windows pop-up that asks "Do you want to allow this app to make changes?"',
+'Tailscale':'A tool that securely connects your own devices over the internet.',
+'semantic versions':'Version numbers like 1.2.3: big change, small change, fix.',
+'Semantic versions':'Version numbers like 1.2.3: big change, small change, fix.',
+'migrations':'Automatic steps that upgrade your saved data to work with a new version.',
+'telemetry':'An app sending usage information back to its maker.',
+'Telemetry':'An app sending usage information back to its maker.',
+'encrypt':'Scramble data so only someone with the key can read it.',
+'Fluent':'Microsoft\'s design style for Windows 11 apps.',
+'high-DPI':'Sharp, high-resolution screens. The app should look crisp on them.',
+'x64':'The chip type in most Windows PCs.',
+'ARM':'A chip type used in phones, Raspberry Pi, and some newer Windows laptops.',
+'Apple Silicon':'Apple\'s own M1, M2, M3, M4 chips in newer Macs.',
+'CLI':'Command-line interface: a text-only program typed in a terminal.',
+'Command-line':'Text-only, typed in a terminal window.',
+'terminal':'A text window where you type commands.',
+'TypeScript':'A popular programming language for web and desktop apps.',
+'Python':'A popular, beginner-friendly programming language.',
+'React':'A popular toolkit for building screens in web-style apps.',
+'Next.js':'A popular toolkit for building websites with React.',
+'FastAPI':'A Python toolkit for building a small web server.',
+'Open WebUI':'A ready-made chat web page for local AI models.',
+'Supabase':'An online database service with a free tier.',
+'Firebase':'Google\'s online database and app service.',
+'NSIS':'A free tool that makes Windows setup.exe installers.',
+'winget':'Windows\' built-in command-line app installer.',
+'Homebrew':'A popular command-line app installer for Mac.',
+'sideload':'Install an app yourself instead of through an app store.',
+'unit tests':'Small automatic checks that each piece of code works.',
+'Unit tests':'Small automatic checks that each piece of code works.',
+'README':'A front-page instructions file that comes with the code.',
+'codebase':'All of the app\'s code together.',
+'framework':'The toolkit an app is built with.',
+'libraries':'Ready-made code from other people that an app reuses.',
+'tray':'The small icons by the clock on Windows.',
+'OAuth':'The safe "Sign in with Google / Microsoft" style of connecting an app to your account without giving it your password.',
+'Webhooks':'A way for another service to instantly tell your app when something happens.',
+'MCP':'Model Context Protocol: a standard way to plug tools and data into AI apps.',
+'Zapier':'An online service that connects thousands of apps together without code.',
+'n8n':'A free automation tool, like Zapier, that you can run on your own computer.',
+'VRAM':'Memory on the graphics card. Local AI models load into it; more VRAM runs bigger models.',
+'OpenRouter':'One account and key that gives access to many AI models from different companies.',
+'NVIDIA':'Maker of graphics cards. NVIDIA cards are the best supported for local AI on Windows.',
+'menu bar':'The top bar on a Mac where small status icons live.'
+};
+const GK=Object.keys(GL).sort((a,b)=>b.length-a.length);
+const GRX=new RegExp('(^|[^A-Za-z.])('+GK.map(k=>k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|')+')(?![A-Za-z])','g');
+const LVN=()=>{const v=st.a.skill;return v?['Noob','Beginner','Intermediate','Advanced','Expert'].indexOf(lab(v)):0};
+const gl=t=>{const e=esc(t);return LVN()<=2?e.replace(GRX,(m,a,k)=>`${a}<span class="gl" tabindex="0" role="button" data-g="${esc(k)}">${k}</span>`):e};
+const CAT=[
+['Calendar, mail and files',['Google Calendar','Gmail','Google Drive','Google Sheets','Google Contacts','Microsoft Outlook mail and calendar','OneDrive / SharePoint','Excel Online','Microsoft To Do','Apple iCloud (Calendar, Reminders, Drive)','Dropbox','Box','Any email account (IMAP / SMTP)']],
+['Notes and tasks',['Notion','Airtable','Evernote','Todoist','Trello','Asana','Monday.com','ClickUp','Obsidian (local files)']],
+['Messages and meetings',['Send email (SendGrid / Mailgun / SMTP)','SMS and calls (Twilio)','Slack','Microsoft Teams','Discord','Telegram','WhatsApp Business','Zoom','Calendly','Push notifications to my phone (Pushover / ntfy)']],
+['Money and business',['Stripe','Square','PayPal','QuickBooks','Xero','Wave','Bank accounts (Plaid)','Shopify','Etsy','Amazon Seller','eBay','WooCommerce','HubSpot','Salesforce','Mailchimp','DocuSign','Gusto payroll']],
+['Shipping and maps',['USPS','UPS','FedEx','ShipStation','Google Maps','Mapbox','OpenStreetMap (free)']],
+['Live info',['Weather (OpenWeather / NOAA)','Stock prices','Crypto prices (CoinGecko)','Currency exchange rates','News headlines','Wikipedia','Public holidays','Government open data (data.gov)','Tide and surf data']],
+['AI services',['Anthropic Claude','OpenAI','Google Gemini','OpenRouter','Ollama (local)','Speech to text (Whisper)','Text to speech (ElevenLabs)','Image generation']],
+['Media and social',['YouTube','Spotify','Facebook / Instagram (Meta)','X (Twitter)','TikTok','Google Photos','Canva']],
+['Smart home',['Home Assistant','Google Home / Nest','Philips Hue','SmartThings','Ring']],
+['Developer and data',['GitHub','Supabase','Firebase','MongoDB Atlas','Webhooks (any service that can send them)','My own REST API','MCP servers (AI tool connectors)']],
+['Glue services (connect thousands of apps)',['Zapier','Make','n8n (free, self-hosted)','IFTTT']]
+];
+const has=(id,k)=>{const v=st.a[id];return Array.isArray(v)?v.some(x=>x.includes(k)):!!(v&&v.includes(k))};
+const osSet=()=>(st.a.os||[]).length>0;
+const O=k=>!osSet()||has('os',k);
+const T={win:()=>O('Windows'),mac:()=>O('macOS'),lin:()=>O('Linux desktop'),ios:()=>O('iPhone')||O('iPad'),and:()=>O('Android'),
+ web:()=>O('Web page in any browser')||O('PWA')||O('Local web app')||O('local AI'),
+ local:()=>O('Local web app')||O('local AI')||O('Home server')||O('Docker'),
+ ai:()=>!(st.a.aiuse||[]).includes('No AI'),cloud:()=>has('aihost','Cloud'),lai:()=>has('aihost','Local'),
+ svc:()=>(st.a.svc||[]).length>0||!!(st.x.svc||'').trim()};
+T.desk=()=>T.win()||T.mac()||T.lin();
+const WEBFW=['Tauri','Electron','Next.js','Static HTML','Python + local browser','Python FastAPI','Open WebUI'];
+const W={
+ form:T.desk,arch:T.desk,browsers:T.web,mobui:()=>T.ios()||T.and()||T.web(),
+ ui:()=>{const f=st.a.fw;return !f||f===AI||WEBFW.some(w=>f.includes(w))},
+ aihost:T.ai,aiswitch:()=>T.ai()&&(st.a.aihost||[]).length>1,aicloud:()=>T.ai()&&T.cloud(),ailocal:()=>T.ai()&&T.lai(),
+ aimodel:T.ai,aipick:T.ai,aihw:()=>T.ai()&&T.lai(),aiserve:()=>T.ai()&&T.lai(),aisafe:T.ai,
+ bg:()=>has('core','Reminders')||has('sys','notifications')||has('smart','Automations'),remtime:()=>has('core','Reminders')||has('sys','notifications'),
+ iodesc:()=>(st.a.io||[]).length>0,
+ mighow:()=>(st.a.migfrom||[]).length>0&&!has('migfrom','Nothing'),migdesc:()=>(st.a.migfrom||[]).length>0&&!has('migfrom','Nothing'),
+ svcmode:T.svc,svcmap:T.svc,svcplug:T.svc,
+ keys:()=>T.svc()||(T.ai()&&T.cloud()),
+ roles:()=>has('auth','Multiple')||!!(st.a.users&&!st.a.users.startsWith('Only me')),
+ sandbox:()=>T.mac()||T.ios(),
+ winpkg:T.win,macpkg:T.mac,iospkg:T.ios,andpkg:T.and,webhost:T.web,domain:T.web,localrun:T.local
+};
+const OF={
+ fw:o=>{if(!osSet())return true;
+  if(o.startsWith('SwiftUI (Mac'))return T.mac()&&!T.win()&&!T.and()&&!T.lin();
+  if(o.startsWith('WinUI'))return T.win()&&!T.mac()&&!T.ios()&&!T.and()&&!T.lin();
+  if(o.startsWith('Swift / SwiftUI for iPhone'))return T.ios();
+  if(o.startsWith('Kotlin'))return T.and();
+  if(o.startsWith('React Native'))return T.ios()||T.and();
+  if(o.startsWith('Open WebUI'))return T.local();
+  return true},
+ dev:o=>o!=='Reminders (Mac)'||T.mac()||T.ios(),
+ devos:o=>true
+};
+const NOTE={
+ devos:()=>(T.ios()||T.mac())&&osSet()&&st.a.devos&&st.a.devos.startsWith('Windows')?'Heads up: you picked an Apple target. Mac and iPhone builds need a Mac or a cloud build (GitHub Actions). On a Windows PC only the Windows, web and Android parts can be built.':'',
+ aihw:()=>st.scan?'Filled from your scan.':'',
+ store:()=>T.svc()&&has('store','No saved')?'You picked outside services but no saved data. The app will only show live data.':''
+};
+const vis=q=>!W[q.id]||W[q.id]();
+const VQ=s=>s.qs.filter(vis);
+const AV=()=>all.filter(vis);
+const COL={r:'var(--r)',b:'var(--b)',a:'var(--a)',g:'var(--g)'};
+const $=i=>document.getElementById(i);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const lab=o=>o.split('|')[0];
+let st={a:{},x:{},cur:0};
+const KEY='appBuildPlanner.v1';
+const PK='appBuildPlanner.plans';let plans={};
+try{plans=JSON.parse(localStorage.getItem(PK))||{}}catch(e){plans={}}
+function save(){if(!st.pid)st.pid='p'+Date.now();plans[st.pid]={n:st.a.name||'Untitled app',u:Date.now(),s:JSON.parse(JSON.stringify(st))};try{localStorage.setItem(KEY,JSON.stringify(st));localStorage.setItem(PK,JSON.stringify(plans))}catch(e){}}
+function drawPlans(){const L=Object.entries(plans).sort((a,b)=>b[1].u-a[1].u);
+ $('plist').innerHTML=L.length?L.map(([id,p])=>{const vq=all.filter(q=>q.t==='s'||q.t==='m'),d=vq.filter(q=>{const v=p.s.a[q.id];return Array.isArray(v)?v.length:v}).length;return `<li${id===st.pid?' class="on"':''}><div><b>${esc(p.n)}</b><small>${id===st.pid?'Open now · ':''}${d} choices made · edited ${new Date(p.u).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}</small></div><span class="tools"><button data-po="${id}">Open</button><button data-pc="${id}">Copy</button><button data-pd="${id}" class="ghost">Delete</button></span></li>`}).join(''):'<li>No saved plans yet.</li>'}
+function newPlan(from){const sk=st.a.skill;st=from?JSON.parse(JSON.stringify(from)):{a:{},x:{},cur:0};st.pid='p'+Date.now();if(!from&&sk)st.a.skill=sk;if(from)st.a.name=(st.a.name||'Untitled app')+' (copy)';save();}
+function load(d){if(d&&d.a)st=d;else{try{const v=JSON.parse(localStorage.getItem(KEY));if(v&&v.a)st=v}catch(e){}}if(!st.x)st.x={};if(!st.pid||!plans[st.pid])save();}
+const all=S.flatMap(s=>s.qs);
+const answered=q=>{const v=st.a[q.id];return Array.isArray(v)?v.length>0:!!(v&&String(v).trim())||!!(st.x[q.id]&&st.x[q.id].trim())};
+const req=q=>q.t==='s'||q.t==='m'||q.t==='cat'&&false||q.id==='name'||q.id==='purpose';
+function secDone(s){return s.qs.length&&VQ(s).filter(req).every(answered)}
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('on'),1800)}
+
+function drawMap(){
+ $('stops').innerHTML=S.map((s,i)=>`<button class="stop${i===st.cur?' cur':''}${secDone(s)?' done':''}" role="tab" aria-selected="${i===st.cur}" data-i="${i}" style="--lc:${COL[s.l]}"><span class="dot">${i<S.length-1?i+1:'★'}</span><span>${esc(s.n)}</span></button>`).join('');
+ $('lines').innerHTML=LINES.map(([c,n])=>`<span><i style="background:${COL[c]}"></i>${n}</span>`).join('');
+ const c=$('stops').children[st.cur];c&&c.scrollIntoView({block:'nearest',inline:'center'});
+}
+function qHTML(q){
+ const v=st.a[q.id];
+ let body='';
+ if(q.t==='scan')body=scanHTML();
+ else if(q.t==='cat')body=catHTML(q);
+ else if(q.t==='x')body=`<input type="text" id="f-${q.id}" data-q="${q.id}" value="${esc(v||'')}" aria-label="${esc(q.q)}">`;
+ else if(q.t==='l')body=`<textarea id="f-${q.id}" data-q="${q.id}" aria-label="${esc(q.q)}">${esc(v||'')}</textarea>`;
+ else{
+  const opts=(q.t==='s'&&!q.noai?[...q.o,AI]:q.o).filter(o=>!OF[q.id]||OF[q.id](o));
+  const sel=o=>q.t==='m'?(v||[]).includes(o):v===o;
+  body=`<div class="opts">${opts.map(o=>{const[l,h]=o.split('|');return `<button class="o${o===AI?' ai':''}" aria-pressed="${sel(o)}" data-q="${q.id}" data-o="${esc(o)}"><span>${gl(l)}</span>${h&&LVN()<4?`<em>${gl(h)}</em>`:''}${o===AI?`<em>${LVN()<=1?'Not sure? This is always a safe pick.':'Picks the best fit and explains why'}</em>`:''}</button>`}).join('')}</div>
+  <input type="text" class="other" id="x-${q.id}" data-x="${q.id}" value="${esc(st.x[q.id]||'')}" placeholder="Other or extra detail (optional)" aria-label="Other answer for ${esc(q.q)}">`;
+ }
+ const rec=q.rec&&q.rec!==''?`<span class="tag">${q.t==='m'?'Pick any':'Pick one'}</span>`:(q.t==='m'?'<span class="tag">Pick any</span>':q.t==='s'?'<span class="tag">Pick one</span>':'<span class="tag">Optional</span>');
+ const nt=NOTE[q.id]&&NOTE[q.id]();
+ const clr=answered(q)&&q.t!=='scan'?`<button class="clr" data-clr="${q.id}">Clear</button>`:'';
+ const lv=LVN();const ex=lv<=1&&EX[q.id]?`<p class="ex"><b>In plain words:</b> ${gl(EX[q.id])}</p>`:'';
+ return `<div class="q" id="q-${q.id}"><div class="qh"><h3>${gl(q.q)}${rec}</h3>${clr}</div>${nt?`<p class="warn">${esc(nt)}</p>`:''}${q.h&&(lv<4||q.id==='skill')?`<p class="h">${gl(q.h)}</p>`:'<p class="h"></p>'}${ex}${body}</div>`;
+}
+function catHTML(q){
+ const v=st.a[q.id]||[],f=(st.svcf||'').toLowerCase();
+ return `<input type="search" id="svcSearch" placeholder="Search services, for example calendar or bank" value="${esc(st.svcf||'')}" aria-label="Search services"><p class="h">${v.length} picked${v.length?': '+esc(v.join(', ')):''}</p>`+CAT.map(([c,items])=>{const it=items.filter(i=>!f||i.toLowerCase().includes(f)||c.toLowerCase().includes(f));return it.length?`<h4 class="cat">${esc(c)}</h4><div class="opts">${it.map(i=>`<button class="o" aria-pressed="${v.includes(i)}" data-q="${q.id}" data-o="${esc(i)}"><span>${gl(i)}</span></button>`).join('')}</div>`:''}).join('')+`<input type="text" class="other" id="x-${q.id}" data-x="${q.id}" value="${esc(st.x[q.id]||'')}" placeholder="Other services, separated by commas" aria-label="Other services">`;
+}
+function scanHTML(){
+ const r=st.scan,qk=st.scanq,lv=LVN();
+ const sum=r?`<div class="scanres"><b>Your computer</b><ul>${[['System',r.os+' ('+r.arch+')'],['Processor',r.cpu+(r.cores?', '+r.cores+' threads':'')],['Memory',r.ramGB+' GB'],['Graphics',realG(r).join(', ')+(r.nvidia?' · '+r.nvidia:'')],['Free disk',r.freeDiskGB+' GB'],['Tools detected',Object.keys(r.tools||{}).join(', ')||'none detected'],['Apps detected',(r.apps||[]).join(', ')||'none detected'],['Local models',[...(r.ollamaModels||[]),...(r.lmstudioModels||[])].join(', ')||'none running right now']].map(([k,v])=>`<li><b>${k}:</b> ${esc(v)}</li>`).join('')}</ul><p><b>Local AI verdict:</b> ${esc(verdict(r))}</p></div>`:'';
+ const q2=qk?`<p class="h">Browser check: ${esc(qk)}</p>`:'';
+ return `<div class="scan"><div class="tools"><button id="scanQ">Quick check in this browser</button></div>${q2}
+ <details${r?'':' open'}><summary>Full scan (recommended)</summary>
+ ${lv<=2?`<ol><li>Press the button for your computer below. It copies a small, read-only scan script. It only reads information and changes nothing.</li><li><b>Windows:</b> press the Start button, type <b>PowerShell</b>, open it, right-click inside to paste, then press Enter.<br><b>Mac:</b> press Cmd+Space, type <b>Terminal</b>, open it, press Cmd+V, then press Enter.</li><li>The result is copied for you automatically. Come back here, paste it into the box, and press <b>Use my scan</b>.</li></ol>`:'<p class="h">Read-only script. Result is copied to the clipboard as JSON.</p>'}
+ <div class="tools"><button id="cpPS">Copy Windows scan</button><button id="cpSH">Copy Mac scan</button></div>
+ <textarea id="scanIn" placeholder="Paste the scan result here"></textarea><div class="tools"><button id="scanApply" class="pri">Use my scan</button></div></details>${sum}</div>`;
+}
+const realG=r=>(r.gpus||[]).filter(g=>!/virtual|basic display|remote|mirror|parsec|indirect|dummy/i.test(g));
+function verdict(r){const g=(r.nvidia||'')+' '+(r.gpus||[]).join(' '),vm=(String(r.nvidia||'').match(/(\d+)\s*MiB/)||[])[1],v=vm?Math.round(vm/1024):0,mac=/mac/i.test(r.os)&&/arm/i.test(r.arch);
+ if(mac)return r.ramGB>=32?'Strong. Runs mid-size local models (about 14B to 32B) well.':r.ramGB>=16?'Good. Runs small to medium local models (about 7B to 14B).':'Light. Small models only (about 1B to 4B); use cloud AI for harder work.';
+ if(v>=20)return 'Very strong. Your NVIDIA card ('+v+' GB) runs large local models (about 27B to 32B) fast.';
+ if(v>=16)return 'Strong. Your NVIDIA card ('+v+' GB) runs mid-size local models (about 14B to 32B).';
+ if(v>=12)return 'Good. Your NVIDIA card ('+v+' GB) runs models up to about 14B well.';
+ if(v>=8)return 'Good. Your NVIDIA card ('+v+' GB) runs 7B to 8B models fast.';
+ if(r.ramGB>=32)return 'Fair. No strong graphics card, but enough memory to run 7B models slowly on the processor.';
+ return 'Light. Small local models only and slow; cloud AI is the better main choice, with local as a backup.'}
+function quickScan(){const n=navigator,c=n.hardwareConcurrency,m=n.deviceMemory;let g='';try{const x=document.createElement('canvas').getContext('webgl'),e=x&&x.getExtension('WEBGL_debug_renderer_info');g=e?x.getParameter(e.UNMASKED_RENDERER_WEBGL):''}catch(err){}
+ st.scanq=[c?c+' processor threads':'',m?'at least '+m+' GB memory (browsers cap this at 8)':'',g?'graphics: '+g:''].filter(Boolean).join(', ')+'. A browser cannot see installed AI tools; use the full scan for that.';save();draw();}
+function applyScan(){let r;try{r=JSON.parse(($('scanIn').value||'').trim().replace(/^\uFEFF/,''))}catch(e){return toast('That does not look like a scan result')}
+ if(!r||!r.os)return toast('That does not look like a scan result');
+ ['gpus','apps','ollamaModels','lmstudioModels'].forEach(k=>{if(r[k]&&!Array.isArray(r[k]))r[k]=[r[k]]});
+ st.scan=r;const os=st.a.os||[],add=x=>{if(!os.includes(x))os.push(x)},win=/windows/i.test(r.os),mac=/mac/i.test(r.os);
+ if(win)add(/Windows 11/i.test(r.os)||/ 10\.0\.2[2-9]\d{3}/.test(r.os)?'Windows 11':'Windows 10');
+ if(mac)add(/arm/i.test(r.arch)?'macOS on Apple Silicon (M1 to M4)':'macOS on Intel');st.a.os=os;
+ if(!st.a.devos)st.a.devos=win?'Windows PC':'Mac';
+ const vm=(String(r.nvidia||'').match(/(\d+)\s*MiB/)||[])[1],gp=realG(r).join(' ');
+ st.a.aihw=mac?(r.ramGB>=16?'Mac with 16 GB+ unified memory':'Mac with 8 GB'):vm&&vm>=7000?'PC with NVIDIA GPU (8 GB+ VRAM)':/amd|radeon|intel arc/i.test(gp)?'PC with AMD / Intel GPU':'PC CPU only (small models)';
+ const t=r.tools||{},ap=(r.apps||[]).join(' '),loc=[];
+ if(t.ollama||/Ollama/.test(ap))loc.push('Ollama|Easiest, recommended');if(t.lms||/LM Studio/.test(ap))loc.push('LM Studio|Friendly app with model browser');if(t['llama-server'])loc.push('llama.cpp');if(/Jan/.test(ap))loc.push('Jan');if(/GPT4All/.test(ap))loc.push('GPT4All');
+ if(loc.length){st.a.ailocal=[...new Set([...(st.a.ailocal||[]),...loc])];if(!has('aihost','Local'))st.a.aihost=[...(st.a.aihost||[]),'Local AI on this computer|Private and free, needs good hardware']}
+ const ms=[...(r.ollamaModels||[]),...(r.lmstudioModels||[])];if(ms.length&&!st.a.aimodel)st.a.aimodel='Installed now: '+ms.join(', ');
+ if(!st.a.hw)st.a.hw=r.ramGB<=8?'Older or low-end laptop (8 GB RAM)':r.ramGB>=32&&(vm>=12000||mac)?'Powerful workstation':'Typical recent computer';
+ save();draw();toast('Scan applied. Answers filled in.')}
+function draw(){
+ const s=S[st.cur];
+ document.documentElement.style.setProperty('--c',COL[s.l]);
+ drawMap();
+ if(s.id==='out'){drawOut();}
+ else{
+  const vq=VQ(s),d=vq.filter(answered).length,hid=s.qs.length-vq.length;
+  const qs=s.id==='idea'?`<div class="quick"><b>In a hurry?</b><p>Answer your level, the name and the purpose below, then let the AI builder decide everything else.</p><button class="pri" data-go="${S.length-1}">Builder decides the rest</button></div>`:'';
+  $('view').innerHTML=`<div class="sec"><aside><div class="n">${st.cur+1}</div><h2>${esc(s.n)}</h2><p>${esc(s.p)}</p>${qs}<div class="prog"><b style="width:${d/vq.length*100}%"></b></div><small>${d} of ${vq.length} answered${hid?` · ${hid} skipped, not needed for your choices`:''}</small></aside><div>${vq.map(qHTML).join('')}</div></div>`;
+ }
+ const tot=AV().filter(answered).length;
+ $('mid').textContent=`Stop ${st.cur+1} of ${S.length} · ${tot} of ${AV().length} answered`;
+ $('prev').disabled=st.cur===0;
+ $('next').textContent=st.cur===S.length-2?'See my prompt':st.cur===S.length-1?'Copy prompt':'Next stop';
+ $('recSec').style.display=s.id==='out'?'none':'';
+ $('lvl').textContent='Level: '+(st.a.skill?lab(st.a.skill):'not set');
+}
+function setStop(i){st.cur=Math.max(0,Math.min(S.length-1,i));save();draw();window.scrollTo({top:0})}
+
+// ---------- prompt ----------
+const PM={ // permission -> platform notes
+ 'Camera':['NSCameraUsageDescription; entitlement com.apple.security.device.camera','Windows Settings > Privacy > Camera must allow desktop apps; MSIX capability webcam'],
+ 'Microphone':['NSMicrophoneUsageDescription; entitlement com.apple.security.device.audio-input','Privacy > Microphone; MSIX capability microphone'],
+ 'Location':['NSLocationUsageDescription + NSLocationWhenInUseUsageDescription; entitlement com.apple.security.personal-information.location','Privacy > Location; MSIX capability location'],
+ 'Contacts':['NSContactsUsageDescription; entitlement com.apple.security.personal-information.addressbook','Privacy > Contacts; MSIX capability contacts'],
+ 'Calendars':['NSCalendarsFullAccessUsageDescription (macOS 14+) and NSCalendarsUsageDescription; entitlement com.apple.security.personal-information.calendars','Privacy > Calendar; MSIX capability appointments'],
+ 'Reminders (Mac)':['NSRemindersFullAccessUsageDescription','n/a'],
+ 'Photos library':['NSPhotoLibraryUsageDescription; entitlement com.apple.security.personal-information.photos-library','Pictures folder access; MSIX capability picturesLibrary'],
+ 'Bluetooth':['NSBluetoothAlwaysUsageDescription; entitlement com.apple.security.device.bluetooth','MSIX device capability bluetooth'],
+ 'USB / serial devices':['entitlement com.apple.security.device.usb (and serial if sandboxed)','Drivers / COM port access; MSIX device capability serialcommunication'],
+ 'Printer':['entitlement com.apple.security.print','No special permission'],
+ 'Scanner':['ImageCaptureCore; NSCameraUsageDescription if needed','WIA / TWAIN access'],
+ 'Show notifications':['UNUserNotificationCenter authorization request at first use','Toast notifications need an AppUserModelID / Start menu shortcut'],
+ 'Run at login / startup':['SMAppService login item (macOS 13+), user can toggle in System Settings > General > Login Items','Startup folder shortcut or HKCU\\...\\Run key; toggle in app settings'],
+ 'Keep running in background':['Keep app alive via menu bar / LSUIElement if tray-only','Tray icon; avoid services unless required'],
+ 'Global keyboard shortcuts':['May require Accessibility or Input Monitoring permission','RegisterHotKey'],
+ 'Read / write clipboard':['No prompt for normal use','No prompt'],
+ 'Screen capture or recording':['Screen Recording permission (System Settings > Privacy & Security > Screen & System Audio Recording); no plist key; use ScreenCaptureKit','Graphics Capture API shows a picker'],
+ 'Control other apps (Accessibility / UI automation)':['Accessibility permission via AXIsProcessTrustedWithOptions; user enables in System Settings','UI Automation; may need uiAccess or elevation'],
+ 'Automate apps with AppleScript / PowerShell':['NSAppleEventsUsageDescription; entitlement com.apple.security.automation.apple-events','PowerShell execution policy; avoid unsigned scripts'],
+ 'Open a local network port (server)':['entitlement com.apple.security.network.server; bind to 127.0.0.1 unless LAN needed; NSLocalNetworkUsageDescription if LAN','Windows Defender Firewall prompt; bind to localhost to avoid it'],
+ 'Discover devices on local network':['NSLocalNetworkUsageDescription + NSBonjourServices','Firewall prompt; MSIX privateNetworkClientServer'],
+ 'Change system settings':['Usually needs admin / helper tool; avoid if possible','Needs elevation; avoid if possible'],
+ 'Needs admin rights to run':['Privileged helper via SMAppService daemon','Manifest requestedExecutionLevel requireAdministrator (otherwise asInvoker)']
+};
+function val(q){
+ let v=st.a[q.id],x=(st.x[q.id]||'').trim();
+ if(Array.isArray(v))v=v.map(lab).join('; ');else if(v)v=lab(v);
+ if(v===AI)v="Builder's choice (pick the best fit and justify it in ASSUMPTIONS.md)";
+ if(!v&&!x)return null;
+ return [v,x&&('note: '+x)].filter(Boolean).join(' / ');
+}
+function buildPrompt(){
+ const g=id=>val(all.find(q=>q.id===id));
+ const name=g('name')||'Untitled app';
+ const L=[];
+ L.push(`# Build request: ${name}`,'');
+ L.push(`You are an expert software engineer working autonomously. Build, test and package the complete application described below from this single prompt.`);
+ const mode=st.a.mode;
+ if(!mode||String(mode).startsWith('Never'))L.push(`Do not stop to ask me questions. Wherever something is unspecified or marked "Builder's choice", choose the most sensible, well-supported option, keep going, and record every decision in ASSUMPTIONS.md. For every must-have, decide the tricky cases (repeats, changed amounts, partial or late items, what totals include) and write the rules you chose in ASSUMPTIONS.md.`);
+ else L.push(`Ask me a question only if you are truly blocked; otherwise choose sensible defaults and record them in ASSUMPTIONS.md.`);
+ const lv=LVN();
+ if(lv<=1)L.push(`I am a ${['complete beginner','non-programmer'][lv]}. In every message, document and instruction to me, use plain English, explain any technical term the first time you use it, give exact click-by-click steps for anything I must do myself, and never assume I know how to use a terminal: give me copy-paste commands and say where to paste them.`);
+ else if(lv===2)L.push(`I know some tech terms but I am not a developer. Explain anything I must do myself step by step.`);
+ else if(lv===3)L.push(`I have built or scripted things before. Explain only unusual steps; normal developer terms are fine.`);
+ else if(lv===4)L.push(`I am an experienced developer: be concise and technical.`);
+ L.push(`Unanswered items below are also your choice. Base every one of your choices on the app's name and purpose in "The idea" section: pick whatever best serves that purpose for the people who will use it, on the computers described. Prefer simple, maintainable, current, stable tools. Do not add features I did not ask for.`,'');
+ const nA=AV().filter(q=>!['skill','name','purpose'].includes(q.id)&&answered(q)).length;
+ if(nA<5)L.push(`I left almost everything to you. Before coding, write PLAN.md with the features, screens, platform, tech stack and data you chose from the name and purpose, keep the first version small and useful, then build it.`,'');
+ S.forEach(s=>{
+  if(s.id==='out')return;
+  const rows=VQ(s).filter(q=>q.t!=='scan'&&q.id!=='tool'&&q.id!=='skill').map(q=>{const v=val(q);return v?`- ${q.q}: ${v}`:null}).filter(Boolean);
+  L.push(`## ${s.n}`);
+  L.push(rows.length?rows.join('\n'):"- Builder's choice for this whole section.");
+  if(s.id==='ai'&&T.ai()&&(st.a.aiuse||[]).length){
+   const r=st.scan;
+   if(r)L.push('',`My computer (from a scan): ${r.os} ${r.arch}, ${r.cpu}, ${r.ramGB} GB RAM, graphics: ${realG(r).join(', ')}${r.nvidia?' ('+r.nvidia+')':''}. Local AI tools found: ${[...Object.keys(r.tools||{}).filter(k=>/ollama|lms|llama/.test(k)),...(r.apps||[])].join(', ')||'none detected'}. Models installed: ${[...(r.ollamaModels||[]),...(r.lmstudioModels||[])].join(', ')||'none'}.`);
+   L.push('','AI rules:',
+   '- Put every AI call behind one provider interface (chat, stream, list models). Each chosen cloud service and local tool is a separate adapter, so more can be added later.',
+   '- Provide a provider and model picker in the app. List local models live from the local tool (Ollama: GET http://localhost:11434/api/tags; LM Studio and other OpenAI-compatible servers: GET /v1/models) and cloud models from each provider\'s model list.',
+   '- If a local tool is not running or not installed, say so in plain English with a button that explains how to start or install it, and offer cloud instead (if enabled).',
+   '- Store cloud API keys only in the OS secure store; never in files or logs. Stream replies; show which provider and model answered.');
+  }
+  if(s.id==='net'&&T.svc()){
+   L.push('','Integration rules:',
+   '- Build each outside service as its own connector module with the same shape: connect (OAuth where the service supports it, otherwise API key), fetch, push (only if two-way), and field mapping.',
+   '- Settings has a Connections screen: connect / disconnect each service, show last sync time and any error in plain English.',
+   '- Respect each service\'s rate limits; cache results locally so the app still opens when offline; retry with backoff.',
+   '- Use only official APIs. Never scrape a service that has an API, and never store the user\'s password for a service.');
+  }
+  if(s.id==='perm'){
+   const picked=[...(st.a.dev||[]),...(st.a.sys||[])].filter(p=>PM[p]);
+   if(T.ai()&&T.lai()&&!(st.a.sys||[]).some(x=>x.includes('local network')))L.push('- Local AI: the app connects to the local AI tool on localhost only; this needs no special permission.');
+   L.push('','Permission rules:',
+   '- Least privilege: request only the permissions listed above. Anything not listed must not be requested or used.',
+   '- Where the system shows no permission pop-up (for example Windows desktop notifications or printing), check the system setting yourself and, if it is off, show plain steps to turn it on.',
+   '- Produce a PERMISSIONS.md table: permission, why it is needed, when it is requested, what happens if denied, how to re-enable it in OS settings.');
+   if(T.mac()||T.ios())L.push('- Every Apple usage-description string must be plain, specific English (what and why).');
+   if(T.win())L.push('- Windows: app manifest requestedExecutionLevel asInvoker unless admin is required above; no UAC prompt for normal use. To check whether notifications are allowed for a desktop app, read the Windows notification settings rather than relying on the notification API alone.');
+   if(T.ios())L.push('- iPhone / iPad builds: put the same NS...UsageDescription keys in the iOS Info.plist; request at first use.');
+   if(T.and())L.push('- Android builds: declare each permission in AndroidManifest.xml and request dangerous ones at runtime (CAMERA, RECORD_AUDIO, ACCESS_FINE_LOCATION, READ_CONTACTS, POST_NOTIFICATIONS on Android 13+, BLUETOOTH_CONNECT, READ_MEDIA_IMAGES).');
+   if(T.web())L.push('- Web / PWA: serve over HTTPS (localhost is fine); use browser permission APIs (getUserMedia, Notification.requestPermission, geolocation) only from a user click; no third-party trackers; set a strict Content-Security-Policy.');
+   if(T.local()||(T.ai()&&T.lai()))L.push('- Local server / local AI page: bind to 127.0.0.1 by default; if LAN or remote access is chosen, require a password or token and explain the firewall prompt.');
+   if(has('online','Fully offline'))L.push('- Fully offline means the finished app: it makes no network calls at all (no update checks, web fonts, analytics or CDN assets) and bundles everything. You may download free tools and packages while building.');
+   const fa=st.a.files&&lab(st.a.files);
+   if(fa&&T.mac())L.push(`- File access "${fa}": in the macOS sandbox use com.apple.security.files.user-selected.read-write and security-scoped bookmarks for remembered folders; Full Disk Access only if explicitly chosen, with steps to grant it.`);
+   if(picked.length){L.push('','Platform declarations required:');picked.forEach(p=>L.push(`- ${p}: `+[T.mac()||T.ios()?`Apple: ${PM[p][0]}.`:'',T.win()?`Windows: ${PM[p][1]}.`:''].filter(Boolean).join(' ')));}
+  }
+  L.push('');
+ });
+ if((st.a.migfrom||[]).length&&!has('migfrom','Nothing'))L.push('## Existing data rules','- Bring my existing data in as described above. Put any source files in an import folder; never change the originals.','- Show a preview and a count of rows before saving; report rows that could not be read, with the reason, instead of skipping them silently.','- Back up before any import, and make an import undoable.','');
+ if(has('sketch','I will put'))L.push('## Design references','- Look in the design folder of the project for my drawings and screenshots and follow them closely. If something in them is unclear, follow the spirit and note it in ASSUMPTIONS.md.','');
+ if(has('sketch','mockup'))L.push('## Design references','- Before coding the screens, create a simple mockup picture of each screen and save it in a design folder, then build to match it.','');
+ const cp=(st.a.comp||[]).filter(x=>!x.startsWith('None'));
+ if(cp.length)L.push('## Legal and compliance rules',...cp.map(c=>'- '+({'Health information (HIPAA)':'Health information: encrypt at rest and in transit, keep an access log, and note in ASSUMPTIONS.md what full HIPAA compliance would still require.','Card payments (PCI)':'Card payments: never store or log card numbers; use the payment provider\'s hosted checkout or SDK only.','Children under 13 (COPPA)':'Children under 13: collect the minimum, no tracking or ads, and add a parental consent step if any personal data is collected.','People in Europe (GDPR)':'GDPR: let users export and delete all their data, and ask for consent before any optional data use.','California customers (CCPA)':'CCPA: let users see, export and delete their data; never sell personal data.','Business tax and money records (keep 7 years)':'Money records: never hard-delete them for 7 years; archive instead, with an audit history of changes.','Needs a privacy policy and terms page':'Add a plain-English privacy policy and terms page inside the app, written from what the app actually does.'}[c]||c)),'- This is not legal advice; flag anything that needs a lawyer in ASSUMPTIONS.md.','');
+ L.push('## Build order',
+ '1. Write a short PLAN.md: architecture, folder structure, data model, screens, and the chosen libraries with versions.',
+ '2. Scaffold the project and confirm it runs as an empty window on the build machine.',
+ '3. Build the data layer and models with unit tests.',
+ '4. Build each screen and feature one at a time; run the app and check each feature before moving on. Commit after each working step.',
+ '5. Add settings, permissions handling, backups, error handling and logging.',
+ '6. Polish the UI: keyboard navigation, empty states, error messages in plain English. Check every screen in both light and dark mode, and with large text.',
+ '7. Package installers for each chosen system, install them, and verify launch, data save, restart, upgrade over an older version, and uninstall (app removed, my data kept unless I chose otherwise).',
+ '   If you cannot see or operate the screen, or cannot test something (another chip type, another account, printing), verify another way and list exactly what was not checked in TEST_CHECKLIST.md.',
+ '8. Write the documentation and a final summary of what was built, what was assumed, and any known limits.','');
+ L.push('## Deliverables and definition of done',
+ `- Full source code in a clean project folder with a one-command build script for each chosen system (${[T.win()?'build-windows.ps1':'',T.mac()?'build-mac.sh':'',T.lin()?'build-linux.sh':''].filter(Boolean).join(', ')||'for example build.sh'}).`,
+ '- Installers / packages for each chosen OS in a dist/ folder, with file names that include the version.',
+ `- README.md (setup, build, run), INSTALL.md (step-by-step install for a non-technical person, including how to get past ${[T.win()?'Windows SmartScreen':'',T.mac()?'Mac Gatekeeper':''].filter(Boolean).join(' or ')||'any security warning'} if unsigned), USER_GUIDE.md, PERMISSIONS.md, ASSUMPTIONS.md, CHANGELOG.md.`,
+ '- All tests pass; the app launches, saves data, survives a restart, and uninstalls cleanly.',
+ '- No secrets, API keys or personal data in the source code or git history.',
+ '- Done means every must-have feature works in the installed app, not only in dev mode.');
+ return L.join('\n');
+}
+function drawOut(){
+ const tot=AV().filter(answered).length,mis=S.filter(s=>s.qs.length&&!secDone(s)),noP=!(st.a.purpose||'').trim();
+ const p=buildPrompt();
+ $('view').innerHTML=`<div class="sec"><aside><div class="n">★</div><h2>Your build prompt</h2><p>${LVN()<=2?'Read the short guide, then copy the prompt.':'Paste into your agent as one message.'}</p></aside><div id="out">
+ ${noP?`<p class="warn">The purpose is empty. Everything the builder decides is based on the name and purpose, so <a href="#" data-go="0">add a sentence about what the app is for</a>.</p>`:''}${guideHTML()}
+ <div class="stats"><div><b>${tot}</b>of ${AV().length} answered</div><div><b>${p.split(/\s+/).length}</b>words</div><div><b>${S.length-1-mis.length}</b>of ${S.length-1} stops complete</div></div>
+ ${mis.length?`<p class="miss">Still open: ${mis.map(s=>`<a href="#" data-go="${S.indexOf(s)}">${esc(s.n)}</a>`).join(', ')}</p>`:''}
+ <div class="tools" style="margin:0 0 12px"><button class="pri" id="copyP">Copy prompt</button><button id="copyJ">Copy answers as JSON</button><button id="pasteJ">Load answers from JSON</button></div>
+ <textarea id="jsonIn" placeholder="Paste answers JSON here, then press Load again" style="display:none;margin-bottom:12px"></textarea>
+ <pre id="pre"></pre></div></div>`;
+ $('pre').textContent=p;
+}
+const TOOLS={
+ 'Claude Code':['Open the Claude desktop app and switch to Code (or open a terminal in your folder and type claude, then Enter).','Choose your new empty folder as the project folder.','Paste the prompt into the message box and press Enter.'],
+ 'opencode':['Open your new empty folder in File Explorer (Windows) or Finder (Mac).','Windows: right-click inside the folder and pick Open in Terminal. Mac: right-click the folder and pick New Terminal at Folder.','Type opencode and press Enter, then paste the prompt and press Enter.'],
+ 'Google Antigravity':['Open Antigravity and use File, Open Folder to open your new empty folder.','Open the Agent panel (the AI chat area).','Paste the prompt and send it.'],
+ 'Cursor':['Open Cursor and use File, Open Folder to open your new empty folder.','Open the AI chat in Agent mode.','Paste the prompt and send it.'],
+ 'OpenAI Codex':['Open Codex (the app, or type codex in a terminal opened in your folder).','Point it at your new empty folder.','Paste the prompt and send it.'],
+ 'GitHub Copilot agent':['Open VS Code with your new empty folder.','Open Copilot Chat and switch to Agent mode.','Paste the prompt and send it.']
+};
+const PARTS=[
+ ['Opening instructions','Tells the AI to work on its own, not to stop and ask you, and how plainly to talk to you.'],
+ ['Your answers, one heading per stop','Everything you picked. Anything you skipped is marked as the builder\'s choice.'],
+ ['AI rules and integration rules','Only if you picked AI or outside services. How to switch models and connect services safely.'],
+ ['Permission rules','Exactly which "Allow this app to..." permissions it may ask for, and how to declare them on each system. Nothing else is allowed.'],
+ ['Build order','The step-by-step order the AI must follow, testing each step before moving on.'],
+ ['Deliverables and definition of done','What you get back and what "finished" means.']
+];
+const FILES=[['README.md','how to build and run the code'],['INSTALL.md','how to install the app, step by step'],['USER_GUIDE.md','how to use the app'],['PERMISSIONS.md','every permission the app uses and why'],['ASSUMPTIONS.md','every choice the AI made for you; read this first'],['CHANGELOG.md','what changed in each version'],['dist folder','the installers you double-click']];
+function guideHTML(){
+ const lv=LVN(),tl=st.a.tool?lab(st.a.tool):'',steps=TOOLS[tl];
+ if(lv>=3)return `<details class="guide"><summary>What is in this prompt</summary><p>${lv===4?'Spec by section, AI and integration contracts, permission manifest per OS, build order, deliverables and DoD. Paste at the root of an empty repo.':PARTS.map(p=>p[0]).join(' · ')+'. Paste it into your agent from an empty project folder.'}</p></details>`;
+ return `<div class="guide"><h3>How to use this prompt</h3>
+ <p>${lv<=1?'This is a long set of instructions written for an AI coding tool, not for you. You do not need to understand all of it. It tells the AI what to build, how to build it safely, and what to hand back to you.':'This is a complete brief for your AI coding tool. It covers what to build, the rules, and what to deliver.'}</p>
+ <h4>What is inside</h4><ul>${PARTS.map(p=>`<li><b>${p[0]}:</b> ${gl(p[1])}</li>`).join('')}</ul>
+ <h4>Steps${tl&&steps?' for '+esc(tl):''}</h4><ol><li>Make a new empty folder for the app, for example Documents\\${esc((st.a.name||'MyApp').replace(/[^\\w -]/g,'')||'MyApp')}.</li>${(steps||['Open your AI coding tool and open that empty folder in it.','Find its chat or agent box.','Paste the prompt and send it.']).map(x=>`<li>${esc(x)}</li>`).join('')}<li>Press <b>Copy prompt</b> below before pasting.</li><li>Let it work. It may ask to run commands or install tools: that is normal, and you can click Allow. If it stops partway, type <b>continue</b>.</li><li>When it says it is done, open <b>ASSUMPTIONS.md</b> first, then <b>INSTALL.md</b> to install your app.</li></ol>
+ ${lv<=1?`<h4>Files you will get back</h4><ul>${FILES.map(f=>`<li><b>${f[0]}:</b> ${f[1]}</li>`).join('')}</ul><p class="h">Tip: press Copy answers as JSON and save it in a note. Next time you can load it, change one answer, and make a new prompt.</p>`:''}
+ ${tl?'':'<p class="h">Pick your AI tool in the Build rules stop to get exact steps for it.</p>'}</div>`;
+}
+async function copy(t,m){try{await navigator.clipboard.writeText(t);toast(m)}catch(e){const r=document.createRange();r.selectNodeContents($('pre'));const s=getSelection();s.removeAllRanges();s.addRange(r);toast('Selected. Press Ctrl+C or Cmd+C to copy')}}
+function fillRec(list){let n=0;list.forEach(q=>{if(!vis(q))return;if(!answered(q)&&q.rec!==undefined&&q.rec!==''){st.a[q.id]=Array.isArray(q.rec)?[...q.rec]:q.rec;n++}});save();draw();toast(n?`Filled ${n} with recommended`:'Nothing left to fill')}
+
+// ---------- events ----------
+document.addEventListener('click',e=>{
+ const g=e.target.closest('.gl');if(g){e.preventDefault();e.stopPropagation();return showG(g.dataset.g)}
+ if(e.target.closest('#gx')){return $('gbox').classList.remove('on')}
+ const b=e.target.closest('button,a[data-go]');if(!b)return;
+ if(b.dataset.go){e.preventDefault();return setStop(+b.dataset.go)}
+ if(b.dataset.po){st=JSON.parse(JSON.stringify(plans[b.dataset.po].s));st.pid=b.dataset.po;save();$('pdlg').classList.remove('on');draw();window.scrollTo({top:0});return toast('Opened '+plans[st.pid].n)}
+ if(b.dataset.pc){newPlan(plans[b.dataset.pc].s);drawPlans();draw();return toast('Copy made and opened')}
+ if(b.dataset.pd){if(b.textContent!=='Sure? Delete'){b.textContent='Sure? Delete';return}const id=b.dataset.pd;delete plans[id];if(id===st.pid)newPlan();else save();drawPlans();draw();return toast('Plan deleted')}
+ if(b.dataset.clr){const k=b.dataset.clr;delete st.a[k];delete st.x[k];save();const y=scrollY;draw();scrollTo(0,y);return toast('Answer cleared')}
+ if(b.classList.contains('stop'))return setStop(+b.dataset.i);
+ if(b.classList.contains('o')){
+  const q=all.find(q=>q.id===b.dataset.q),o=b.dataset.o;
+  if(q.t==='m'||q.t==='cat'){let v=st.a[q.id]||[];v=v.includes(o)?v.filter(x=>x!==o):(o==='None'?['None']:[...v.filter(x=>x!=='None'),o]);st.a[q.id]=v}
+  else st.a[q.id]=st.a[q.id]===o?'':o;
+  save();const y=scrollY;draw();scrollTo(0,y);return;
+ }
+ switch(b.id){
+  case 'prev':return setStop(st.cur-1);
+  case 'next':return st.cur===S.length-1?copy(buildPrompt(),'Prompt copied'):setStop(st.cur+1);
+  case 'recSec':return fillRec(S[st.cur].qs);
+  case 'scanQ':return quickScan();
+  case 'scanApply':return applyScan();
+  case 'cpPS':return copy($('psScan').textContent.trim(),'Windows scan copied');
+  case 'cpSH':return copy($('shScan').textContent.trim(),'Mac scan copied');
+  case 'lvl':st.cur=0;save();draw();window.scrollTo({top:0});return;
+  case 'recAll':{for(let i=0;i<3;i++)fillRec(all);return}
+  case 'reset':return $('dlg').classList.add('on');
+  case 'dlgNo':return $('dlg').classList.remove('on');
+  case 'plansB':drawPlans();return $('pdlg').classList.add('on');
+  case 'pClose':return $('pdlg').classList.remove('on');
+  case 'pNew':newPlan();$('pdlg').classList.remove('on');draw();window.scrollTo({top:0});return toast('New plan started');
+  case 'dlgYes':st={a:{},x:{},cur:0,pid:st.pid};save();$('dlg').classList.remove('on');draw();return toast('Cleared');
+  case 'copyP':return copy(buildPrompt(),'Prompt copied');
+  case 'copyJ':return copy(JSON.stringify({app:'app-build-planner',v:1,a:st.a,x:st.x},null,1),'Answers copied as JSON');
+  case 'pasteJ':{const t=$('jsonIn');if(t.style.display==='none'){t.style.display='';t.focus();return}
+   try{const d=JSON.parse(t.value);if(!d.a)throw 0;st.a=d.a;st.x=d.x||{};save();draw();toast('Answers loaded')}catch(err){toast('That is not valid answers JSON')}return}
+ }
+});
+document.addEventListener('input',e=>{
+ const t=e.target;
+ if(t.id==='svcSearch'){st.svcf=t.value;const y=scrollY;draw();const n=$('svcSearch');n.focus();n.setSelectionRange(n.value.length,n.value.length);scrollTo(0,y);return}
+ if(t.id==='scanIn')return;
+ if(t.dataset.q){st.a[t.dataset.q]=t.value;save();refreshCounts()}
+ else if(t.dataset.x){st.x[t.dataset.x]=t.value;save();refreshCounts()}
+});
+function showG(k){$('gt').textContent=k;$('gd').textContent=GL[k]||'';$('gbox').classList.add('on')}
+function refreshCounts(){const s=S[st.cur];if(s.id==='out')return;const vq=VQ(s),d=vq.filter(answered).length;const a=document.querySelector('aside');if(a){a.querySelector('.prog b').style.width=d/vq.length*100+'%';a.querySelector('small').textContent=`${d} of ${vq.length} answered`}$('mid').textContent=`Stop ${st.cur+1} of ${S.length} · ${AV().filter(answered).length} of ${AV().length} answered`;drawMap()}
+document.addEventListener('keydown',e=>{
+ if(e.target.classList.contains('gl')&&(e.key==='Enter'||e.key===' ')){e.preventDefault();return showG(e.target.dataset.g)}
+ if(e.target.matches('input,textarea'))return;
+ if(e.key==='ArrowRight')setStop(st.cur+1);
+ if(e.key==='ArrowLeft')setStop(st.cur-1);
+ if(e.key==='Escape'){$('dlg').classList.remove('on');$('pdlg').classList.remove('on');$('gbox').classList.remove('on')}
+});
+addEventListener('claude:export',e=>e.detail.setRows('#view',AV().map(q=>({Section:S.find(s=>s.qs.includes(q)).n,Question:q.q,Answer:val(q)||''}))));
+function start(d){load(d);if(!st.a.name&&!Object.keys(st.a).length){/* open mid-use example */}draw()}
+window.claude?.hot?.snapshot?.(()=>st);
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data);
+}
+</script>
+</body>
+</html>
