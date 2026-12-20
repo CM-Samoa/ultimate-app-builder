@@ -32,12 +32,14 @@ Then:
 
 ## Block map
 
-Before the final prompt there's a **Block map**. Every answer becomes a puzzle piece, coloured by section. Related pieces are joined by lines, and choices that clash are joined by red dashed lines.
+Before the final prompt there's a **Block map**. Every answer becomes a glossy puzzle piece, coloured by section and sized to fit its text. Each piece carries an icon, or the logo of the service or tool it stands for. Related pieces are joined by lines, and choices that clash are joined by red dashed lines.
 
-- Drag pieces around. Related pieces snap together when you drop them side by side. Pinch or scroll to zoom.
-- Tap a piece to approve or unapprove it, add a note for the builder, connect it to another piece, delete it, or jump to its question.
+- Drag pieces around. Bring one next to another and both grow a knob and socket, then click together. That also connects them, and a piece you clicked on follows the piece it sits on. Pieces that clash refuse to fit. Pinch or scroll to zoom.
+- Tap a piece to approve or unapprove it, add a note for the builder, connect it to another piece, delete it, or jump to its question. Arrow keys, Enter, C and Delete do the same from the keyboard.
 - The side menu offers **Suggested** pieces that fit what is already on the map, and **All blocks** as a searchable library.
-- Only solid (approved) pieces go into the prompt. Your own links, notes and any clashes are added to it too. The map and the wizard stay in sync both ways.
+- Only coloured (approved) pieces go into the prompt. White pieces are suggestions. Your own links, notes and any clashes are added to the prompt too. The map and the wizard stay in sync both ways.
+
+Brand logos come from the [Simple Icons](https://simpleicons.org) set (CC0) and are used only to identify each service. All trademarks belong to their owners.
 
 **My app plans** keeps several app plans in your browser. **Copy answers as JSON** lets you back one up or move it to another computer.
 
