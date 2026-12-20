@@ -844,7 +844,7 @@ const overlap=(a,x,y,d,b)=>{const B=st.bl[b],e=dim(b);return x<B.x+e.w-2&&x+d.w>
 function blocked(k,t,x,y,d){const r=rootOf(t);for(const o in st.bl){if(o===k||st.bl[o].x==null||follows(o,k))continue;if(overlap(k,x,y,d,o)&&(o===t||rootOf(o)===r))return true}return false}
 function pushAway(k){const r=rootOf(k);for(let p=0;p<12;p++){let moved=false;
   for(const m in st.bl){if(rootOf(m)!==r)continue;const M=st.bl[m],dm=dim(m);
-   for(const o in st.bl){if(rootOf(o)===r||!overlap(m,M.x,M.y,dm,o))continue;const R=st.bl[rootOf(o)];R.y+=M.y+dm.h+18-st.bl[o].y;reseat();moved=true}}
+   for(const o in st.bl){if(rootOf(o)===r||!overlap(m,M.x,M.y,dm,o))continue;const ro=rootOf(o),R=st.bl[ro],O=st.bl[o],eo=dim(o);R.y+=M.y+dm.h+18-O.y;reseat();for(let i=0,h;i<40&&(h=hits(O.x,O.y,eo.w,eo.h,o))&&rootOf(h)!==ro;i++){R.y+=st.bl[h].y+dim(h).h+18-O.y;reseat()}moved=true}}
   if(!moved)break}}
 function snapFind(k,rad){const D=st.bl[k],d=dim(k);let best=null;rad=rad||42;
  for(const t in st.bl){if(t===k||follows(t,k))continue;['r','l','b','u'].forEach(s=>{const[x,y]=seat(k,t,s),ds=Math.hypot(D.x-x,D.y-y);if(ds<rad&&(!best||ds<best.ds)&&!blocked(k,t,x,y,d))best={k,x,y,t,s,ds}})}
