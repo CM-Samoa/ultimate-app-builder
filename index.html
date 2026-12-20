@@ -239,6 +239,8 @@ const S=[
  {id:'aipick',t:'s',q:'Model list inside the app',o:['Show the models I have installed, live, and let me pick','Fixed list chosen by the builder','Let me type any model name'],rec:'Show the models I have installed, live, and let me pick'},
  {id:'aihw',t:'s',q:'Hardware for local AI',o:['Mac with 16 GB+ unified memory','Mac with 8 GB','PC with NVIDIA GPU (8 GB+ VRAM)','PC with AMD / Intel GPU','PC CPU only (small models)'],rec:AI},
  {id:'aiserve',t:'s',q:'Who can reach the local AI?',o:['Only this computer (localhost)','Any device on my home Wi-Fi','From anywhere through a secure tunnel (Tailscale / Cloudflare)'],rec:'Only this computer (localhost)'},
+ {id:'aiact',t:'m',q:'What can the AI use on its own? (its tools)',h:'The AI can only use what you tick here. Anything that changes data asks you first unless you say otherwise in guardrails.',o:['Nothing, it only answers','Look up and search this app\'s data','Add or change items in the app','Read files I choose','Search the web','Read web pages I give it','Use the outside services I connect','Do math and run small calculations safely'],rec:['Look up and search this app\'s data']},
+ {id:'mcpuse',t:'m',q:'Plug-in AI connectors (MCP servers)',h:'MCP servers are free plug-ins that give the AI new abilities. These are popular ones; the full public list is at registry.modelcontextprotocol.io.',o:['Let me add any MCP server later in Settings|Recommended','Files on my computer (Filesystem)','Web page reader (Fetch)','Web search (Brave Search / Tavily)','Browser control (Playwright)','Long-term memory (Memory)','GitHub','Google Drive / Gmail / Calendar','Microsoft 365 (Outlook, OneDrive)','Notion','Slack','Home Assistant','Database (SQLite / Postgres)','Time and time zones'],rec:['Let me add any MCP server later in Settings|Recommended']},
  {id:'aisafe',t:'m',q:'AI guardrails',o:['Show sources for answers','Ask me before AI takes any action','Never send private data to the cloud','Cost limit per month','Show cost per chat','Keep chat history locally','Clear history button'],rec:['Ask me before AI takes any action','Never send private data to the cloud','Show cost per chat']}
 ]},
 {id:'data',l:'b',n:'Data and storage',p:'Where your information lives and how it is protected from loss.',qs:[
@@ -257,6 +259,7 @@ const S=[
  {id:'svc',t:'cat',q:'Outside services to connect',h:'Search or browse. Anything missing? Type it in the box below the list. Glue services like Zapier, Make or n8n can reach thousands more.',rec:[]},
  {id:'svcmode',t:'s',q:'How should data from those services flow into the app?',o:['Live: always shows current data|Fetched when you open a screen','Sync on a schedule|For example every 15 minutes','Import only when I press a button','Two-way: changes in my app update the service too'],rec:'Sync on a schedule|For example every 15 minutes'},
  {id:'svcmap',t:'s',q:'Matching their fields to my app\'s fields',h:'For example, Google Calendar "start time" goes into your app\'s "due date".',o:['Builder sets it up','A mapping screen where I match fields myself','Builder sets it up, and I can change it in a mapping screen'],rec:'Builder sets it up, and I can change it in a mapping screen'},
+ {id:'mcpexp',t:'s',q:'Let AI assistants use this app?',h:'Makes the app an MCP server, so Claude, Cursor, opencode and other AI tools can read and add to your data when you allow it.',o:['No','Yes, read only','Yes, read and add or change (asks me first)'],rec:'No'},
  {id:'svcplug',t:'s',q:'Adding more services later',o:['Plug-in style, so new services can be added later without a rebuild','Only the ones I picked'],rec:'Plug-in style, so new services can be added later without a rebuild'},
  {id:'keys',t:'s',q:'How to store API keys and passwords for services',o:['OS secure store (Windows Credential Manager / macOS Keychain)|Recommended','Entered in settings, encrypted on disk','.env file (developer only)'],rec:'OS secure store (Windows Credential Manager / macOS Keychain)|Recommended'},
  {id:'auth',t:'s',q:'Sign-in to the app itself',o:['No sign-in','Simple PIN or password','Windows Hello / Touch ID','Sign in with Google or Microsoft','Multiple user accounts with roles'],rec:'No sign-in'},
@@ -305,6 +308,7 @@ const S=[
 ]},
 {id:'build',l:'g',n:'Build rules',p:'How the AI builder should work and what it hands over.',qs:[
  {id:'tool',t:'s',q:'Which AI builder will use this prompt?',o:['Claude Code','opencode','Google Antigravity','Cursor','OpenAI Codex','GitHub Copilot agent','Any / not sure'],rec:'Any / not sure'},
+ {id:'bskill',t:'m',q:'Extra helpers for the AI builder (skills and MCP)',h:'Skills are instruction packs that teach the builder a job (public list: github.com/anthropics/skills). MCP servers give it tools. Your builder skips any it does not support.',o:['Design skill for a polished look (frontend-design)','Browser testing: let it click through the app (Playwright MCP)','Up-to-date library docs (Context7 MCP)','Document skills (Word, Excel, PDF, PowerPoint) if the app makes files','GitHub MCP for the repo and releases','Save this build recipe as a reusable skill'],rec:['Browser testing: let it click through the app (Playwright MCP)']},
  {id:'mode',t:'s',q:'How should it handle open questions?',o:['Never ask, choose sensible defaults and document them|True one-prompt build','Ask only if truly blocked'],rec:'Never ask, choose sensible defaults and document them|True one-prompt build'},
  {id:'git',t:'s',q:'Source control',o:['Local git repo with small commits','Private GitHub repo','No git'],rec:'Local git repo with small commits'},
  {id:'ci',t:'s',q:'Automated builds',o:['GitHub Actions builds Windows and Mac installers','Build scripts I run myself','None'],rec:'Build scripts I run myself'},
@@ -318,6 +322,10 @@ S.push({id:'map',l:'g',n:'Block map',p:'',qs:[]});
 S.push({id:'out',l:'g',n:'Your prompt',p:'',qs:[]});
 
 const EX={
+aiact:'Tools are things the AI is allowed to do, like looking something up in your app. Fewer tools means safer and simpler.',
+mcpuse:'Think of MCP servers like apps on a phone, but for the AI. Pick "add later" if you are not sure; you can plug them in any time.',
+mcpexp:'Say yes if you want to ask Claude or another AI things like "what bills are due this week" and have it read your app.',
+bskill:'These help the AI that builds your app do a better job. They do not end up inside your app.',
 skill:'Pick honestly. Noob and Beginner turn on plain-English help under every question, and you can tap any underlined word to see what it means.',
 name:'Just what you want to call it. You can change it later.',
 purpose:'Describe it like you would to a friend. The AI builds from this, so say what you do with it, not how it works inside.',
@@ -526,7 +534,8 @@ const CAT=[
 ['Media and social',['YouTube','Spotify','Facebook / Instagram (Meta)','X (Twitter)','TikTok','Google Photos','Canva']],
 ['Smart home',['Home Assistant','Google Home / Nest','Philips Hue','SmartThings','Ring']],
 ['Developer and data',['GitHub','Supabase','Firebase','MongoDB Atlas','Webhooks (any service that can send them)','My own REST API','MCP servers (AI tool connectors)']],
-['Glue services (connect thousands of apps)',['Zapier','Make','n8n (free, self-hosted)','IFTTT']]
+['Free public data (most need no account)',['Weather (Open-Meteo)','Public holidays (Nager.Date)','Currency exchange rates','Maps and addresses (OpenStreetMap)','Sunrise, sunset and tides','Any API from the public-apis list (github.com/public-apis/public-apis)']],
+ ['Glue services (connect thousands of apps)',['Zapier','Make','n8n (free, self-hosted)','IFTTT']]
 ];
 const has=(id,k)=>{const v=st.a[id];return Array.isArray(v)?v.some(x=>x.includes(k)):!!(v&&v.includes(k))};
 const osSet=()=>(st.a.os||[]).length>0;
@@ -542,7 +551,7 @@ const W={
  form:T.desk,arch:T.desk,browsers:T.web,mobui:()=>T.ios()||T.and()||T.web(),
  ui:()=>{const f=st.a.fw;return !f||f===AI||WEBFW.some(w=>f.includes(w))},
  aihost:T.ai,aiswitch:()=>T.ai()&&(st.a.aihost||[]).length>1,aicloud:()=>T.ai()&&T.cloud(),ailocal:()=>T.ai()&&T.lai(),
- aimodel:T.ai,aipick:T.ai,aihw:()=>T.ai()&&T.lai(),aiserve:()=>T.ai()&&T.lai(),aisafe:T.ai,
+ aimodel:T.ai,aipick:T.ai,aihw:()=>T.ai()&&T.lai(),aiserve:()=>T.ai()&&T.lai(),aisafe:T.ai,aiact:T.ai,mcpuse:()=>T.ai()&&!has('aiact','Nothing'),
  bg:()=>has('core','Reminders')||has('sys','notifications')||has('smart','Automations'),remtime:()=>has('core','Reminders')||has('sys','notifications'),
  iodesc:()=>(st.a.io||[]).length>0,
  mighow:()=>(st.a.migfrom||[]).length>0&&!has('migfrom','Nothing'),migdesc:()=>(st.a.migfrom||[]).length>0&&!has('migfrom','Nothing'),
@@ -904,6 +913,20 @@ function buildPrompt(){
    '- Provide a provider and model picker in the app. List local models live from the local tool (Ollama: GET http://localhost:11434/api/tags; LM Studio and other OpenAI-compatible servers: GET /v1/models) and cloud models from each provider\'s model list.',
    '- If a local tool is not running or not installed, say so in plain English with a button that explains how to start or install it, and offer cloud instead (if enabled).',
    '- Store cloud API keys only in the OS secure store; never in files or logs. Stream replies; show which provider and model answered.');
+   const acts=(st.a.aiact||[]).filter(x=>!x.startsWith('Nothing'));
+   if(acts.length)L.push('- AI tools: give the AI only the tools listed above, using the provider\'s tool / function calling. Each tool has a clear name, a one-line description and a strict input schema. Any tool that adds, changes or deletes data shows me what it will do and waits for my OK, unless my guardrails say otherwise. Log every tool call in a history I can view.',
+    '- Local models must support tool calling (for example Qwen 3 or Llama 3.1 and newer). If the chosen model does not, say so in plain English and fall back to answer-only.');
+   const mcps=(st.a.mcpuse||[]);
+   if(mcps.length&&T.ai()&&acts.length)L.push('- MCP: include an MCP client (stdio for local servers, Streamable HTTP for remote ones) using the official MCP SDK for the chosen language. Settings has an "AI connectors" screen to add a server (paste its command or URL), turn each one on or off, see its tools, and remove it. Pre-list the servers I picked above, switched off until I turn them on, with a short note on what each one does. Prefer official servers from registry.modelcontextprotocol.io. MCP tools follow the same confirm-before-changing rule.');
+  }
+  if(s.id==='net'&&st.a.mcpexp&&!st.a.mcpexp.startsWith('No')){
+   L.push('','MCP server rules:',
+   '- Also expose this app as an MCP server using the official MCP SDK: stdio for desktop AI apps, plus Streamable HTTP on localhost only if the app already runs a local server.',
+   '- Tools: list, search and read items'+(st.a.mcpexp.includes('change')?'; add and change items, each of which shows a confirmation in my app (or a clear MCP elicitation) before saving; never delete':'; read only, no changes')+'.',
+   '- Off by default; a Settings switch turns it on and shows copy-paste setup for Claude Desktop, Claude Code, Cursor and opencode. Never expose it to the network.');
+  }
+  if(s.id==='build'&&(st.a.bskill||[]).length&&!(st.a.bskill||[]).includes(AI)){
+   L.push('','Builder helpers: use the skills and MCP servers listed above if your tool has them or can add them inside this project. If one is not available, skip it, carry on, and note it in the README. Do not install anything system-wide without listing it in the README.');
   }
   if(s.id==='net'&&T.svc()){
    L.push('','Integration rules:',
