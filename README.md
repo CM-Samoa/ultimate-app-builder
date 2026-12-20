@@ -30,6 +30,15 @@ Then:
 - **Security, legal and performance:** encryption, telemetry, logging, HIPAA/PCI/COPPA/GDPR/CCPA rules, speed and size targets.
 - **Install, updates and build rules:** installers, signing, app stores, web hosting, updates, testing, and the documents you get back (README, INSTALL, USER_GUIDE, PERMISSIONS, ASSUMPTIONS, CHANGELOG).
 
+## Block map
+
+Before the final prompt there's a **Block map**. Every answer becomes a puzzle piece, coloured by section. Related pieces are joined by lines, and choices that clash are joined by red dashed lines.
+
+- Drag pieces around. Related pieces snap together when you drop them side by side. Pinch or scroll to zoom.
+- Tap a piece to approve or unapprove it, add a note for the builder, connect it to another piece, delete it, or jump to its question.
+- The side menu offers **Suggested** pieces that fit what is already on the map, and **All blocks** as a searchable library.
+- Only solid (approved) pieces go into the prompt. Your own links, notes and any clashes are added to it too. The map and the wizard stay in sync both ways.
+
 **My app plans** keeps several app plans in your browser. **Copy answers as JSON** lets you back one up or move it to another computer.
 
 ## Scan my computer
